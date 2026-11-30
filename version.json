@@ -1,1 +1,1 @@
-{"version": "1.7.0", "url": "https://github.com/Dev-saged/ghiras-alkhair/releases/latest", "notes": "أساس المنصتين: عقد بيانات موحّد بمتجهات اختبار، حد أدنى إلزامي لنسخة التطبيق يضبطه المدير، وسجل تدقيق لا يمكن نسبه لمستخدم آخر", "date": "2026-11-30"}
+{"version": "1.8.0", "url": "https://github.com/Dev-saged/ghiras-alkhair/releases/latest", "notes": "الصور تنتقل إلى Cloudflare R2: أسرع وأرخص ولا تستهلك حصة قاعدة البيانات، مع زر للمدير لنقل الصور القديمة ورجوع تلقائي للطريقة السابقة إن لم تُربط الحاوية بعد", "date": "2026-11-30"}

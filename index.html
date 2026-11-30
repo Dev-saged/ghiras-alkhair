@@ -1124,7 +1124,7 @@ details.adv[open] summary{margin-block-end:8px}
 <script>
 'use strict';
 /* ══════════ ١ الثوابت ══════════ */
-const APP_VERSION='1.7.0';
+const APP_VERSION='1.8.0';
 // إعداد السحابة الثابت: يتصل كل جهاز تلقائياً
 const CLOUD_PRESET=Object.freeze({project:'ghiras-alkhair',apiKey:'AIzaSyCmVmQHkelH4t6-STrbBr9CXOb14xuEg8c',worker:'https://ghiras-worker.dev-mr07.workers.dev',org:'ghras'});
 const LITE=document.documentElement.dataset.lite==='1';
@@ -1525,6 +1525,7 @@ function toast(msg,kind='info',ms=3200,action=null){
   if(action)el.querySelector('.t-act').addEventListener('click',()=>{el.remove();action.fn()},{once:true});
   $('#toasts').append(el);
   setTimeout(()=>{el.classList.add('out');setTimeout(()=>el.remove(),500)},action?Math.max(ms,6000):ms);
+  return el;
 }
 
 /* السحب للتحديث: شتلة تنمو */
@@ -6141,9 +6142,35 @@ const Cloud=(()=>{
     return mask.length?upm('orphans',oid,f,mask):null;
   }
   const flatDoc=(s,id,r,h)=>{if(r===null)return up(s,id,{del:FV.b(1),h:FV.s(h||'')});const f={d:FV.s(JSON.stringify(r)),h:FV.s(r._hlc||'')};if(s==='changeRequests'){f.oid=FV.s(r.orphanId||'');f.st=FV.s(r.status||'pending')}return up(s,id,f)};
+  // الصور في R2 عبر الـWorker (من 1.8.0)؛ إن لم تُربط الحاوية بعد يعود تلقائياً للأجزاء داخل Firestore
+  let r2=null;
+  async function r2Fetch(path,{body,headers={},timeout=90000}){
+    const ctl=new AbortController(),t=setTimeout(()=>ctl.abort(),timeout);
+    try{
+      const r=await fetch(`${C().worker}${path}`,{method:'POST',headers,body,signal:ctl.signal,credentials:'omit',referrerPolicy:'no-referrer',cache:'no-store'});
+      if(!r.ok){let j=null;try{j=await r.json()}catch{}throw new CloudError(j?.error||`HTTP_${r.status}`,r.status)}
+      return r;
+    }catch(e){if(e instanceof CloudError)throw e;throw new CloudError(e?.name==='AbortError'?'TIMEOUT':'NETWORK',0)}
+    finally{clearTimeout(t)}
+  }
+  const r2Off=e=>e.code==='NO_R2'||(e.status===404&&e.code==='NOT_FOUND');
+  const r2Put=(id,bytes,oid)=>r2Fetch('/v1/media/put',{body:bytes,headers:{'Content-Type':'application/octet-stream','X-Org':C().org,'X-Session':wses||'','X-Media':id,'X-Oid':oid||''}});
+  const r2Get=async id=>new Uint8Array(await (await r2Fetch('/v1/media/get',{body:JSON.stringify({org:C().org,session:wses,id}),headers:{'Content-Type':'application/json'}})).arrayBuffer());
+  const r2Del=id=>r2Fetch('/v1/media/del',{body:JSON.stringify({org:C().org,session:wses,id}),headers:{'Content-Type':'application/json'},timeout:20000});
   async function mediaWrites(id,h){
-    const m=await repo.cloudMedia(id);if(!m)return[up('mediaIdx',id,{del:FV.b(1),h:FV.s(h||''),oid:FV.s('')})];if(!m.bytes)return[];
+    const m=await repo.cloudMedia(id);
+    if(!m){if(r2!==false&&CL_WR.has(repo.role))r2Del(id).catch(()=>{});return[up('mediaIdx',id,{del:FV.b(1),h:FV.s(h||''),oid:FV.s('')})]}
+    if(!m.bytes)return[];
     const n=Math.max(1,Math.ceil(m.bytes.length/CHUNK)),oid=m.meta.kind==='notice'?'':m.meta.orphanId||'',w=[];
+    if(r2!==false){
+      try{
+        await r2Put(id,m.bytes,oid);r2=true;
+        // n=-1: النسخ الأقدم من 1.8.0 تتجاهل الوثيقة بدل أن تحفظ صورة فارغة
+        if(CL_WR.has(repo.role))for(let i=0;i<n;i++)w.push({delete:dname('mediaChunks',`${id}__${i}`)});
+        w.push(up('mediaIdx',id,{d:FV.s(JSON.stringify({...m.meta,n:-1,r2:1})),h:FV.s(m.meta._hlc||''),oid:FV.s(oid)}),pulseW({mediaIdx:1}));
+        return w;
+      }catch(e){if(!r2Off(e))throw e;r2=false}
+    }
     for(let i=0;i<n;i++)w.push(up('mediaChunks',`${id}__${i}`,{b:{bytesValue:b64std(m.bytes.subarray(i*CHUNK,(i+1)*CHUNK))},i:FV.i(i),oid:FV.s(oid),mid:FV.s(id)},false));
     w.push(up('mediaIdx',id,{d:FV.s(JSON.stringify({...m.meta,n})),h:FV.s(m.meta._hlc||''),oid:FV.s(oid)}),pulseW({mediaIdx:1}));
     return w;
@@ -6237,6 +6264,7 @@ const Cloud=(()=>{
     if(coll==='selfSubs')return applySelfSub(v,fval(d,'ts'));
     if(coll==='mediaIdx'){
       if(!(await repo.needMedia(v)))return 0;
+      if(v.r2){let b;try{b=await r2Get(v.id)}catch(e){if(e.status===404||e.status===403)return 0;throw e}const{n:_n,r2:_r,...meta}=v;return repo.cloudApplyMedia(meta,b)}
       const docs=await batchGet(Array.from({length:Math.min(64,v.n|0)},(_,i)=>dname('mediaChunks',`${v.id}__${i}`)));
       const parts=docs.sort((a,b)=>fval(a,'i')-fval(b,'i')).map(x=>b64u.dec(String(fval(x,'b')||'')));
       if(parts.length!==(v.n|0))return 0;
@@ -6431,6 +6459,25 @@ const Cloud=(()=>{
     await W('/v1/bootstrap',{secret:clean(secret,200),admin,keycheck:await repo.cloudKeycheck()});
     await api.login(s.user.username,auth);await uploadAll(onStep);loop();
   }
+  // نقل الصور القديمة من أجزاء Firestore إلى R2: من نسخة الجهاز إن وُجدت وإلا من الأجزاء، ثم تُحذف الأجزاء
+  async function migrateMedia(onStep){
+    if(repo.role!=='admin'||wmust)throw new CloudError('FORBIDDEN',403);
+    let since='1970-01-01T00:00:00Z';const all=new Map();
+    for(let g=0;g<400;g++){const ds=await query('mediaIdx',{since});for(const d of ds){all.set(d.name,d);const t=fval(d,'ts');if(t&&tsKey(t)>tsKey(since))since=t}if(ds.length<300)break}
+    const todo=[];for(const d of all.values()){if(fval(d,'del'))continue;let v;try{v=JSON.parse(fval(d,'d')||'null')}catch{}if(v?.id&&!v.r2&&(v.n|0)>0)todo.push([d,v])}
+    let done=0,miss=0;onStep?.(`0/${todo.length}`);
+    for(const[d,v] of todo){
+      let bytes=(await repo.cloudMedia(v.id).catch(()=>null))?.bytes;
+      if(!bytes){const docs=await batchGet(Array.from({length:Math.min(64,v.n|0)},(_,i)=>dname('mediaChunks',`${v.id}__${i}`)));
+        if(docs.length!==(v.n|0)){miss++;continue}
+        const parts=docs.sort((a,b)=>fval(a,'i')-fval(b,'i')).map(x=>b64u.dec(String(fval(x,'b')||'')));bytes=new Uint8Array(parts.reduce((a,p)=>a+p.length,0));let off=0;for(const p of parts){bytes.set(p,off);off+=p.length}}
+      try{await r2Put(v.id,bytes,fval(d,'oid')||'')}catch(e){if(r2Off(e))throw new DataError('حاوية R2 غير مربوطة بالـWorker بعد');throw e}
+      r2=true;const{n,...meta}=v;
+      await commit([up('mediaIdx',v.id,{d:FV.s(JSON.stringify({...meta,n:-1,r2:1})),h:FV.s(fval(d,'h')||meta._hlc||''),oid:FV.s(fval(d,'oid')||'')}),...Array.from({length:n|0},(_,i)=>({delete:dname('mediaChunks',`${v.id}__${i}`)})),pulseW({mediaIdx:1})]);
+      done++;onStep?.(`${done}/${todo.length}`);
+    }
+    return{done,miss,total:todo.length};
+  }
   // المدير يجعل نسخته الحالية حداً أدنى؛ الأجهزة الأقدم (من 1.7.0 فصاعداً) تتوقف عن الكتابة وتطلب التحديث
   async function setMinClient(v=APP_VERSION){
     if(repo.role!=='admin'||wmust)throw new CloudError('FORBIDDEN',403);
@@ -6496,7 +6543,7 @@ const Cloud=(()=>{
   const act=()=>{const t=Date.now();if(t-lastAct<4000||!tok)return;lastAct=t;const was=idle>=3;idle=0;if(was){clearTimeout(pushT);pushT=setTimeout(()=>sync(),200)}arm()};
   for(const ev of ['pointerdown','keydown','touchstart'])addEventListener(ev,act,{passive:true,capture:true});
   addEventListener('online',()=>{const s=repo.session.peek();if(tok)later(800);else if(s&&!s.user.mustChange&&held&&state.peek().status!=='mismatch')start(s)});
-  return{cfg,state,api,sync,start,stop,connect,prime,cloudLogin,bootstrap,uploadAll,setMinClient,get minClient(){return minV},revealRemote,deleteAccount,bundleOf,backupList,backupPush,backupFetch,backupDrop,regTokens,regMedia,regMediaDrop,publishRegKey,regStatus,get linked(){return !!tok}};
+  return{cfg,state,api,sync,start,stop,connect,prime,cloudLogin,bootstrap,uploadAll,setMinClient,migrateMedia,get r2(){return r2},get minClient(){return minV},revealRemote,deleteAccount,bundleOf,backupList,backupPush,backupFetch,backupDrop,regTokens,regMedia,regMediaDrop,publishRegKey,regStatus,get linked(){return !!tok}};
 })();
 
 /* ══════════ ٤٠ السحابة: الواجهات والحسابات وبوابة اليتيم ══════════ */
@@ -6608,13 +6655,19 @@ Object.assign(ACTIONS,{
       $('[data-cl=st]',sec).textContent=CL_ST[s.status]||'—';
       $('[data-cl=sub]',sec).textContent=[s.last?`آخر مزامنة ${relTime(s.last)}`:'',`معلّق ${nf.format(s.pending||0)}`,s.media?.busy?`تُسترجع الصور في الخلفية${s.media.done?` · ${nf.format(s.media.done)}`:''}`:'',s.msg].filter(Boolean).join(' · ');
       $('[data-cl-do=sync]',sec).hidden=!on;
-      const acts=html`${!on?B('connect','globe','اتصال','btn-primary'):''}${on&&admin?html`${B('full','refresh','مزامنة كاملة')}${B('upload','upload','رفع كل البيانات')}${B('min','lock',`إلزام النسخة ${APP_VERSION}`)}`:''}${!on&&admin&&s.status!=='mismatch'?B('boot','upload','تهيئة السحابة'):''}${s.status==='mismatch'?B('reset','restore','استبدال بيانات الجهاز ببيانات السحابة','btn-danger'):''}`;
+      const acts=html`${!on?B('connect','globe','اتصال','btn-primary'):''}${on&&admin?html`${B('full','refresh','مزامنة كاملة')}${B('upload','upload','رفع كل البيانات')}${B('min','lock',`إلزام النسخة ${APP_VERSION}`)}${B('r2','upload','نقل الصور إلى R2')}`:''}${!on&&admin&&s.status!=='mismatch'?B('boot','upload','تهيئة السحابة'):''}${s.status==='mismatch'?B('reset','restore','استبدال بيانات الجهاز ببيانات السحابة','btn-danger'):''}`;
       $('[data-cl=acts]',sec).replaceChildren(toFrag(acts));$('[data-cl=box]',sec).hidden=!$('[data-cl=acts]',sec).children.length;
     });
     sec.addEventListener('click',async e=>{
       const k=e.target.closest('[data-cl-do]')?.dataset.clDo;if(!k)return;
       try{
         if(k==='sync'||k==='full'){const n=await Cloud.sync({full:k==='full'});const s=Cloud.state.peek();toast(s.status==='ok'?`تمت المزامنة${n?` · ${nf.format(n)} تحديث`:''}`:s.msg||CL_ST[s.status],s.status==='ok'?'ok':'warn');return}
+        if(k==='r2'){
+          if(!(await Dlg.confirm({title:'نقل الصور إلى R2؟',text:'تُنقل كل الصور المخزّنة داخل قاعدة البيانات السحابية إلى حاوية R2 ثم تُحذف نسخها القديمة. يلزم أن تكون الحاوية مربوطة بالـWorker. يمكن إيقاف التطبيق والإكمال لاحقاً.',ok:'ابدأ النقل'})))return;
+          const tt=toast('جارٍ نقل الصور…','info',600000);
+          try{const r=await Cloud.migrateMedia(x=>{tt.querySelector('span').textContent=`جارٍ نقل الصور ${x}`});toast(r.total?`نُقلت ${nf.format(r.done)} من ${nf.format(r.total)} صورة${r.miss?` · تعذّرت ${nf.format(r.miss)}`:''}`:'لا صور قديمة للنقل','ok')}finally{tt.remove()}
+          return;
+        }
         if(k==='min'){if(await Dlg.confirm({title:`إلزام كل الأجهزة بالنسخة ${APP_VERSION}؟`,text:`الأجهزة التي تعمل بنسخة أقدم (من 1.7.0 فصاعداً) ستستقبل البيانات لكنها لن ترسل أي تعديل حتى تُحدَّث. استخدمه بعد تحديث كل الفريق.${Cloud.minClient?` الحد الحالي: ${Cloud.minClient}.`:''}`,ok:'إلزام'})){await Cloud.setMinClient();toast(`أصبحت ${APP_VERSION} الحد الأدنى`,'ok')}return}
         if(k==='connect')return openCloudPw({title:'الاتصال بالسحابة',text:'أدخل كلمة مرور حسابك لتفعيل المزامنة على هذا الجهاز.',run:pw=>Cloud.connect(pw)});
         if(k==='boot')return openCloudPw({title:'تهيئة السحابة',text:'تُرفع بيانات دخولك المحمية ومفتاح التحقق، ثم كل بيانات الجمعية مشفّرة. تُنفَّذ مرة واحدة لكل جمعية.',secret:true,run:(pw,sc,step)=>Cloud.bootstrap(sc,pw,step)});

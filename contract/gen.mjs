@@ -47,7 +47,7 @@ await withPage(async pg=>{
   const docs={
     orphanDoc:'orgs/{org}/orphans/{orphanId}: o=JSON(orphan) · g=JSON(guardian) · r_<kidAbbrev>_<id sanitized [^A-Za-z0-9]→_>=JSON(child|{_del:1,s,id,_hlc}) · h=_hlc · del=bool · oid · v=2 · ts=REQUEST_TIME. Legacy v1: single field d=JSON({o,g,w,sp,aid,fu,ln}).',
     flatDoc:'orgs/{org}/<flat>/{id}: d=JSON(record) · h=_hlc · ts=REQUEST_TIME · del=true for tombstone. changeRequests also oid, st.',
-    media:'mediaIdx/{mediaId}: d=JSON(meta+n) · h · oid · ts; mediaChunks/{mediaId}__{i}: b=bytes(chunk ≤ chunkBytes) · i · oid · mid. Bytes are AES-GCM raw [0x01][iv12][ct] encrypted on device.',
+    media:'mediaIdx/{mediaId}: d=JSON(meta+n) · h · oid · ts; mediaChunks/{mediaId}__{i}: b=bytes(chunk ≤ chunkBytes) · i · oid · mid. Bytes are AES-GCM raw [0x01][iv12][ct] encrypted on device. Since 1.8.0: d has r2:1 and n:-1, bytes live in R2 at <org>/<mediaId> via Worker /v1/media/put|get|del (header X-Session = Worker session); chunks are deleted. Readers must fetch R2 when r2:1 and must ignore n<0 otherwise.',
     audit:'audit/{at sanitized}: d=JSON(row) · h=at (must equal doc id) · u=writer uid (must equal auth uid, since 1.7.0) · ts.',
     pulse:'meta/pulse: integer counter per collection, incremented in the same commit as each write; clients pull a collection only when its counter changed.',
     app:'meta/app: min="MAJOR.MINOR.PATCH" (admin only). Clients with APP_VERSION < min pull but never push. Bumping pulse.app notifies clients.',

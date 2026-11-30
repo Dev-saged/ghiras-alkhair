@@ -4,6 +4,7 @@
 // مسارات التسجيل العامة: /v1/reg/verify · /v1/reg/submit؛ وللفريق /v1/reg/codes · /v1/reg/status
 // إدارة الحسابات (للمدير): /v1/creds/put · /v1/creds/get · /v1/creds/delete
 // اختيارية: ALLOWED_ORIGINS (مفصولة بفواصل أو *) · ORGS (معرّفات الجمعيات المسموحة) · FIREBASE_PROJECT
+// الصور (من 1.8.0): ربط حاوية R2 باسم MEDIA ← /v1/media/put · /v1/media/get · /v1/media/del (البايتات مشفّرة على الجهاز أصلاً)
 const te=new TextEncoder(),td=new TextDecoder();
 const b64u=b=>{const u=new Uint8Array(b);let s='';for(let i=0;i<u.length;i+=0x8000)s+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000));return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')};
 const b64uStr=s=>b64u(te.encode(s));
@@ -87,7 +88,7 @@ async function readSession(env,org,tok){
   return p;
 }
 async function customToken(env,org,c){const s=await sa(env),now=Math.floor(Date.now()/1000);return jwtRS(env,{iss:s.email,sub:s.email,aud:'https://identitytoolkit.googleapis.com/google.identity.identitytoolkit.v1.IdentityToolkit',iat:now,exp:now+3600,uid:c.id,claims:{org,role:c.mustChange?'must':c.role,oid:c.role==='orphan'?c.orphanId||'':'',ep:c.ep|0}})}
-const grant=async(env,org,c)=>({user:pub(c),token:await customToken(env,org,c),session:await signSession(env,{uid:c.id,org,role:c.role,must:c.mustChange?1:0,ep:c.ep|0,exp:Math.floor(Date.now()/1000)+43200})});
+const grant=async(env,org,c)=>({user:pub(c),token:await customToken(env,org,c),session:await signSession(env,{uid:c.id,org,role:c.role,oid:c.role==='orphan'?c.orphanId||'':'',must:c.mustChange?1:0,ep:c.ep|0,exp:Math.floor(Date.now()/1000)+43200})});
 const saveCred=async(env,org,c)=>{const s=await sa(env);await commit(env,[{update:{name:N(s,org,'creds',c.id),fields:{d:{stringValue:JSON.stringify(c)}}}}])};
 
 const H={
@@ -224,6 +225,42 @@ const H={
     return{ok:true};
   }
 };
+// الصور في R2: المفتاح <org>/<mediaId>؛ اليتيم يصل لمرفقات ملفه فقط (oid في بيانات الكائن)
+const MID_RX=/^[\w:.-]{3,120}$/,MEDIA_MAX=12e6,WRITERS=['admin','officer','accountant'];
+async function mediaWho(env,org,ses){
+  const p=await readSession(env,org,ses);if(p.must)throw new HttpError(403,'FORBIDDEN');
+  if(p.role==='orphan'&&p.oid===undefined)p.oid=(await credsOf(env,org,p.uid))?.orphanId||'';
+  return p;
+}
+const mayRead=(p,oid)=>p.role!=='orphan'||(!!oid&&oid===p.oid);
+const mayWrite=(p,oid)=>WRITERS.includes(p.role)||(p.role==='orphan'&&!!oid&&oid===p.oid);
+async function media(req,env,path,cors){
+  if(!env.MEDIA)throw new HttpError(501,'NO_R2');
+  const h=k=>req.headers.get(k)||'';
+  if(path==='/v1/media/put'){
+    const org=h('X-Org'),id=h('X-Media'),oid=h('X-Oid');
+    if(!/^[a-z0-9-]{2,32}$/.test(org)||!MID_RX.test(id)||(oid&&!/^[\w-]{8,64}$/.test(oid)))throw new HttpError(400,'BAD_INPUT');
+    if(Number(h('Content-Length')||0)>MEDIA_MAX)throw new HttpError(413,'TOO_LARGE');
+    const p=await mediaWho(env,org,h('X-Session'));if(!mayWrite(p,oid))throw new HttpError(403,'FORBIDDEN');
+    const buf=await req.arrayBuffer();if(!buf.byteLength||buf.byteLength>MEDIA_MAX)throw new HttpError(413,'TOO_LARGE');
+    const sha=hex(await crypto.subtle.digest('SHA-256',buf));
+    await env.MEDIA.put(`${org}/${id}`,buf,{customMetadata:{oid:oid||'',by:p.uid,sha}});
+    return{ok:true,size:buf.byteLength,sha};
+  }
+  let body;try{body=await req.json()}catch{throw new HttpError(400,'BAD_JSON')}
+  const org=String(body?.org||''),id=String(body?.id||'');if(!/^[a-z0-9-]{2,32}$/.test(org)||!MID_RX.test(id))throw new HttpError(400,'BAD_INPUT');
+  const p=await mediaWho(env,org,body.session);
+  if(path==='/v1/media/get'){
+    const o=await env.MEDIA.get(`${org}/${id}`);if(!o)throw new HttpError(404,'NOT_FOUND');
+    if(!mayRead(p,o.customMetadata?.oid)){throw new HttpError(403,'FORBIDDEN')}
+    return new Response(o.body,{status:200,headers:{...cors,'Content-Type':'application/octet-stream','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','X-Sha':o.customMetadata?.sha||''}});
+  }
+  if(path==='/v1/media/del'){
+    if(!WRITERS.includes(p.role))throw new HttpError(403,'FORBIDDEN');
+    await env.MEDIA.delete(`${org}/${id}`);return{ok:true};
+  }
+  throw new HttpError(404,'NOT_FOUND');
+}
 const HITS=new Map();
 function throttle(ip,path){
   if(!/login|salt|bootstrap|reg\//.test(path))return;const k=ip+'|'+path,now=Date.now(),e=HITS.get(k)||{n:0,t:now};
@@ -233,12 +270,14 @@ function throttle(ip,path){
 export default{
   async fetch(req,env){
     const origin=req.headers.get('Origin')||'',allow=String(env.ALLOWED_ORIGINS||'*').split(',').map(s=>s.trim());
-    const cors={'Access-Control-Allow-Origin':allow.includes('*')?'*':allow.includes(origin)?origin:'null','Access-Control-Allow-Methods':'POST, OPTIONS','Access-Control-Allow-Headers':'Content-Type','Access-Control-Max-Age':'86400',Vary:'Origin'};
+    const cors={'Access-Control-Allow-Origin':allow.includes('*')?'*':allow.includes(origin)?origin:'null','Access-Control-Allow-Methods':'POST, OPTIONS','Access-Control-Allow-Headers':'Content-Type, X-Org, X-Session, X-Media, X-Oid','Access-Control-Expose-Headers':'X-Sha','Access-Control-Max-Age':'86400',Vary:'Origin'};
     if(req.method==='OPTIONS')return new Response(null,{status:204,headers:cors});
     const J=(o,st=200)=>new Response(JSON.stringify(o),{status:st,headers:{...cors,'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
     try{
       if(req.method!=='POST')throw new HttpError(405,'METHOD');
-      const path=new URL(req.url).pathname.replace(/^.*?(\/v1\/)/,'/v1/'),fn=H[path];if(!fn)throw new HttpError(404,'NOT_FOUND');
+      const path=new URL(req.url).pathname.replace(/^.*?(\/v1\/)/,'/v1/');
+      if(path.startsWith('/v1/media/')){const r=await media(req,env,path,cors);return r instanceof Response?r:J(r)}
+      const fn=H[path];if(!fn)throw new HttpError(404,'NOT_FOUND');
       if(Number(req.headers.get('Content-Length')||0)>(path==='/v1/reg/submit'?4.5e6:2e6))throw new HttpError(413,'TOO_LARGE');
       let body;try{body=await req.json()}catch{throw new HttpError(400,'BAD_JSON')}
       const org=String(body?.org||'');if(!/^[a-z0-9-]{2,32}$/.test(org)||(env.ORGS&&!String(env.ORGS).split(',').map(s=>s.trim()).includes(org)))throw new HttpError(403,'ORG');
