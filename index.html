@@ -1124,7 +1124,7 @@ details.adv[open] summary{margin-block-end:8px}
 <script>
 'use strict';
 /* ══════════ ١ الثوابت ══════════ */
-const APP_VERSION='1.6.0';
+const APP_VERSION='1.7.0';
 // إعداد السحابة الثابت: يتصل كل جهاز تلقائياً
 const CLOUD_PRESET=Object.freeze({project:'ghiras-alkhair',apiKey:'AIzaSyCmVmQHkelH4t6-STrbBr9CXOb14xuEg8c',worker:'https://ghiras-worker.dev-mr07.workers.dev',org:'ghras'});
 const LITE=document.documentElement.dataset.lite==='1';
@@ -6052,6 +6052,9 @@ const KID_OF=Object.freeze(Object.fromEntries(Object.entries(KID_AB).map(([k,v])
 const KID_LEG=Object.freeze([['wallets','w'],['sponsorships','sp'],['aid','aid'],['followups','fu'],['orphanDonor','ln']]);
 const kidField=(st,id)=>`r_${KID_AB[st]}_${String(id).replace(/[^A-Za-z0-9]/g,'_')}`;
 const POLL_STEPS=Object.freeze([1500,2000,3000,5000,8000,15000,30000]);
+// مقارنة نسخ vMAJOR.MINOR.PATCH؛ الحد الأدنى في meta/app يوقف كتابة الأجهزة الأقدم
+const verCmp=(a,b)=>{const x=String(a||'0').split('.').map(Number),y=String(b||'0').split('.').map(Number);for(let i=0;i<3;i++){const d=(x[i]||0)-(y[i]||0);if(d)return d>0?1:-1}return 0};
+const isOutdated=min=>!!min&&verCmp(APP_VERSION,min)<0;
 const WERR=Object.freeze({BAD_CREDENTIALS:'بيانات الدخول غير صحيحة',LOCKED:'أُوقفت المحاولات مؤقتاً؛ أعد المحاولة لاحقاً',RATE:'محاولات كثيرة؛ انتظر دقيقة',ENDED:'أُنهيت الجلسة من الإدارة',EXPIRED:'انتهت صلاحية الجلسة',FORBIDDEN:'لا تملك صلاحية هذا الإجراء في السحابة',BAD_SECRET:'رمز التهيئة غير صحيح',ALREADY:'السحابة مهيّأة مسبقاً لهذه الجمعية',ORG:'معرّف الجمعية غير مسموح في خادم التوقيع',USERNAME_TAKEN:'اسم المستخدم مستخدم في السحابة لحساب آخر',CONFIG:'خادم التوقيع غير مكتمل الإعداد',GOOGLE_AUTH:'تعذّر توثيق خادم التوقيع لدى Google',FIRESTORE:'تعذّر الوصول إلى قاعدة السحابة',BAD_CRED:'بيانات دخول غير صالحة للرفع',NOT_FOUND:'غير موجود في السحابة',PERMISSION_DENIED:'رفضت السحابة الوصول',UNAUTHENTICATED:'لا جلسة سحابية فعّالة',BAD_CODE:'الرمز غير صحيح؛ تأكد منه وأعد المحاولة',CODE_USED:'الرمز مستخدم',CODE_EXPIRED:'انتهت صلاحية هذا الرمز؛ اطلب رمزاً جديداً من الجمعية',CODE_BUSY:'الرمز قيد الاستخدام على جهاز آخر',RESERVATION:'انتهت مهلة حجز الرمز أو استُخدم على جهاز آخر؛ أدخل الرمز من جديد',BAD_PHOTO:'إحدى الصور غير صالحة أو كبيرة جداً',BAD_INPUT:'بيانات غير مكتملة أو غير صالحة',TOO_LARGE:'حجم الصور كبير جداً',CONFLICT:'تعارض في الحفظ؛ أعد المحاولة',CONFIGURATION_NOT_FOUND:'خدمة Authentication غير مفعّلة في Firebase',OPERATION_NOT_ALLOWED:'خدمة Authentication غير مفعّلة في Firebase',MISMATCH:'بيانات هذا الجهاز تخص قاعدة مختلفة عن السحابة',NETWORK:'لا يوجد اتصال بالإنترنت؛ تحقّق من الشبكة وأعد المحاولة',TIMEOUT:'انتهت مهلة الاتصال؛ أعد المحاولة',SUSPENDED:'حسابك موقوف، تواصل مع الإدارة',DELETED:'هذا الحساب لم يعد موجوداً؛ تواصل مع الإدارة',LAST_ADMIN:'لا يمكن حذف آخر مدير للنظام',SELF:'لا يمكنك حذف حسابك الحالي'});
 class CloudError extends Error{constructor(code,status=0){super(WERR[code]||code);this.name='CloudError';this.code=code;this.status=status}}
 function cloudCfg(raw){
@@ -6093,7 +6096,7 @@ const Cloud=(()=>{
   const W=(path,body)=>http(`${C().worker}${path}`,{body:{org:C().org,...body}});
   async function exchange(r){
     const j=await http(`${C().idBase||'https://identitytoolkit.googleapis.com'}/v1/accounts:signInWithCustomToken?key=${encodeURIComponent(C().apiKey)}`,{body:{token:r.token,returnSecureToken:true}});
-    tok={id:j.idToken,refresh:j.refreshToken,exp:Date.now()+(Number(j.expiresIn)||3600)*1000-60e3};wses=r.session;wmust=!!r.user?.mustChange;
+    tok={id:j.idToken,refresh:j.refreshToken,exp:Date.now()+(Number(j.expiresIn)||3600)*1000-60e3};wses=r.session;wmust=!!r.user?.mustChange;tokUid=r.user?.id||tokUid;
   }
   async function ensure(){
     if(!tok)throw new CloudError('UNAUTHENTICATED',401);if(Date.now()<tok.exp)return;
@@ -6184,11 +6187,11 @@ const Cloud=(()=>{
     return{n:q.length,acked:acked.length};
   }
   // رفع سجل التدقيق: وثيقة لكل صف بمعرّف الـHLC (فريد لكل جهاز)؛ رفض القواعد يؤجّل المحاولة نصف ساعة ولا يوقف المزامنة
-  let auditHold=0;
+  let auditHold=0,minV='',tokUid='';
   const auditDoc=a=>{
     const{seq:_s,...v}=a;let d=JSON.stringify(v);
     while(d.length>15000&&v.changes?.length){v.changes=v.changes.slice(0,Math.max(0,v.changes.length>>1));d=JSON.stringify(v)}
-    return up('audit',a.at.replace(/[^\w.-]/g,'_'),{d:FV.s(d),h:FV.s(a.at)});
+    return up('audit',a.at.replace(/[^\w.-]/g,'_'),{d:FV.s(d),h:FV.s(a.at),u:FV.s(tokUid)});
   };
   async function pushAudit(){
     if(Date.now()<auditHold||wmust||!canPush(repo.role,'audit'))return;
@@ -6228,7 +6231,8 @@ const Cloud=(()=>{
     if(coll==='orphans')return repo.cloudApplyBundle(bundleOf(d,id),id);
     let v;try{v=JSON.parse(fval(d,'d')||'null')}catch{return 0}if(!v)return 0;
     if(coll==='users')return repo.cloudApplyUser(v);
-    if(coll==='audit')return repo.cloudApplyAudit(v);
+    // هوية الكاتب من حقل u الذي تفرضه القواعد مطابقاً للتوكن، لا من النص
+    if(coll==='audit'){const u=fval(d,'u');return repo.cloudApplyAudit(u?{...v,userId:u}:v)}
     if(coll==='settings')return repo.cloudApplySetting(v);
     if(coll==='selfSubs')return applySelfSub(v,fval(d,'ts'));
     if(coll==='mediaIdx'){
@@ -6241,9 +6245,16 @@ const Cloud=(()=>{
     }
     return repo.cloudApply(coll,[v]);
   }
-  async function pull(){
+  // قراءة الحد الأدنى فقط حين يتغيّر عدّاده في pulse
+  async function appGate(pd){
+    const cur=await repo.cloudCursor(),a=fval(pd,'app');
+    if(a!==undefined&&a!==cur.p['~app']){const d=await getDoc('meta','app');cur.p['~min']=String(fval(d,'min')||'');cur.p['~app']=a;await repo.setCloudCursor(cur)}
+    minV=cur.p['~min']||'';
+  }
+  async function pull(pre=null){
     const s=repo.session.peek();if(!s)return 0;const self=s.user.role==='orphan'?s.user.orphanId:null;
-    const cur=await repo.cloudCursor(),pd=await getDoc('meta','pulse'),cnt={};for(const k of Object.keys(pd?.fields||{}))cnt[k]=fval(pd,k);
+    const pd=pre||await getDoc('meta','pulse');await appGate(pd);
+    const cur=await repo.cloudCursor(),cnt={};for(const k of Object.keys(pd?.fields||{}))cnt[k]=fval(pd,k);
     let n=0;
     if(self){
       const sig=[cnt.orphans,cnt.changeRequests,cnt.mediaIdx].join('|');
@@ -6340,9 +6351,13 @@ const Cloud=(()=>{
       try{
         if(full){await repo.setCloudCursor({p:{},t:{}});await repo.setCloudCursor({p:{},t:{}},true)}
         rejected=0;let p=0;
+        // نسخة أقدم من الحد الأدنى: تسحب فقط ولا تكتب حتى لا تمحو حقولاً لا تعرفها
+        // يُقرأ pulse قبل الرفع ليُعرف الحد الأدنى أولاً؛ والسحب يستعمل القراءة نفسها فلا تزيد التكلفة
+        const pd=repo.session.peek()?await getDoc('meta','pulse'):null;if(pd)await appGate(pd);
+        if(isOutdated(minV)){const n=await pull(pd);set({status:'outdated',msg:`الحد الأدنى ${minV}`,pending:await repo.syncCount()});return n}
         for(let r=0;r<60;r++){const x=await push();p+=x.n;if(x.n<400||!x.acked)break}
         await pushAudit().catch(e=>{if(e.status===401||e.status===403||e.status===0||e.code==='NETWORK'||e.code==='TIMEOUT')throw e});
-        const n=await pull();
+        const n=await pull(pd);
         if(legacy.size&&repo.role==='admin'&&!wmust)await upgradeLegacy().catch(()=>{});
         set({status:'ok',last:Date.now(),pending:await repo.syncCount(),msg:rejected?`رفضت السحابة ${nf.format(rejected)} تعديلاً خارج صلاحيتك`:''});
         if(p||n||rejected)repo.logSync({push:p,pull:n,...(rejected?{rejected}:{})}).catch(()=>{});
@@ -6416,6 +6431,12 @@ const Cloud=(()=>{
     await W('/v1/bootstrap',{secret:clean(secret,200),admin,keycheck:await repo.cloudKeycheck()});
     await api.login(s.user.username,auth);await uploadAll(onStep);loop();
   }
+  // المدير يجعل نسخته الحالية حداً أدنى؛ الأجهزة الأقدم (من 1.7.0 فصاعداً) تتوقف عن الكتابة وتطلب التحديث
+  async function setMinClient(v=APP_VERSION){
+    if(repo.role!=='admin'||wmust)throw new CloudError('FORBIDDEN',403);
+    if(!/^\d+\.\d+\.\d+$/.test(v))throw new DataError('صيغة النسخة غير صحيحة');
+    await commit([up('meta','app',{min:FV.s(v)}),pulseW({app:1})]);minV=v;later(300);return v;
+  }
   async function uploadAll(onStep){
     const K=await repo.cloudAllKeys(),step=(l,i,n)=>onStep?.(`${l} ${i}/${n}`);
     const ids=K.users.filter(Boolean);for(let i=0;i<ids.length;i+=50){await pushUsers(ids.slice(i,i+50));step('الحسابات',Math.min(i+50,ids.length),ids.length)}
@@ -6475,7 +6496,7 @@ const Cloud=(()=>{
   const act=()=>{const t=Date.now();if(t-lastAct<4000||!tok)return;lastAct=t;const was=idle>=3;idle=0;if(was){clearTimeout(pushT);pushT=setTimeout(()=>sync(),200)}arm()};
   for(const ev of ['pointerdown','keydown','touchstart'])addEventListener(ev,act,{passive:true,capture:true});
   addEventListener('online',()=>{const s=repo.session.peek();if(tok)later(800);else if(s&&!s.user.mustChange&&held&&state.peek().status!=='mismatch')start(s)});
-  return{cfg,state,api,sync,start,stop,connect,prime,cloudLogin,bootstrap,uploadAll,revealRemote,deleteAccount,bundleOf,backupList,backupPush,backupFetch,backupDrop,regTokens,regMedia,regMediaDrop,publishRegKey,regStatus,get linked(){return !!tok}};
+  return{cfg,state,api,sync,start,stop,connect,prime,cloudLogin,bootstrap,uploadAll,setMinClient,get minClient(){return minV},revealRemote,deleteAccount,bundleOf,backupList,backupPush,backupFetch,backupDrop,regTokens,regMedia,regMediaDrop,publishRegKey,regStatus,get linked(){return !!tok}};
 })();
 
 /* ══════════ ٤٠ السحابة: الواجهات والحسابات وبوابة اليتيم ══════════ */
@@ -6534,7 +6555,7 @@ async function signIn(u,pw){
     try{return await Cloud.cloudLogin(u,pw)}catch(x){throw x instanceof CloudError&&x.code==='BAD_CREDENTIALS'?e:x}
   }
 }
-const CL_ST=Object.freeze({off:'السحابة غير مفعّلة',idle:'غير متصل بالسحابة',syncing:'جارٍ المزامنة…',ok:'متزامن مع السحابة',error:'تعذّرت المزامنة',offline:'دون اتصال — تُحفظ التعديلات محلياً',auth:'كلمة المرور على هذا الجهاز لا تطابق حسابك في السحابة',mismatch:'بيانات هذا الجهاز تخص قاعدة مختلفة عن السحابة'});
+const CL_ST=Object.freeze({outdated:'نسخة التطبيق أقدم من المسموح؛ حدّث التطبيق لتستمر المزامنة',off:'السحابة غير مفعّلة',idle:'غير متصل بالسحابة',syncing:'جارٍ المزامنة…',ok:'متزامن مع السحابة',error:'تعذّرت المزامنة',offline:'دون اتصال — تُحفظ التعديلات محلياً',auth:'كلمة المرور على هذا الجهاز لا تطابق حسابك في السحابة',mismatch:'بيانات هذا الجهاز تخص قاعدة مختلفة عن السحابة'});
 async function resetDevice(){Cloud.stop();await repo.logout().catch(()=>{});repo.close();await new Promise(r=>{try{const q=indexedDB.deleteDatabase('ghiras');q.onsuccess=q.onerror=q.onblocked=()=>r()}catch{r()}});location.reload()}
 function openCloudPw({title,text,secret=false,run}){
   Dlg.open({title,body:html`<form class="form" novalidate data-cpw><p class="muted">${text}</p><input type="text" name="username" value="${repo.session.peek()?.user.username||''}" autocomplete="username" hidden>
@@ -6587,13 +6608,14 @@ Object.assign(ACTIONS,{
       $('[data-cl=st]',sec).textContent=CL_ST[s.status]||'—';
       $('[data-cl=sub]',sec).textContent=[s.last?`آخر مزامنة ${relTime(s.last)}`:'',`معلّق ${nf.format(s.pending||0)}`,s.media?.busy?`تُسترجع الصور في الخلفية${s.media.done?` · ${nf.format(s.media.done)}`:''}`:'',s.msg].filter(Boolean).join(' · ');
       $('[data-cl-do=sync]',sec).hidden=!on;
-      const acts=html`${!on?B('connect','globe','اتصال','btn-primary'):''}${on&&admin?html`${B('full','refresh','مزامنة كاملة')}${B('upload','upload','رفع كل البيانات')}`:''}${!on&&admin&&s.status!=='mismatch'?B('boot','upload','تهيئة السحابة'):''}${s.status==='mismatch'?B('reset','restore','استبدال بيانات الجهاز ببيانات السحابة','btn-danger'):''}`;
+      const acts=html`${!on?B('connect','globe','اتصال','btn-primary'):''}${on&&admin?html`${B('full','refresh','مزامنة كاملة')}${B('upload','upload','رفع كل البيانات')}${B('min','lock',`إلزام النسخة ${APP_VERSION}`)}`:''}${!on&&admin&&s.status!=='mismatch'?B('boot','upload','تهيئة السحابة'):''}${s.status==='mismatch'?B('reset','restore','استبدال بيانات الجهاز ببيانات السحابة','btn-danger'):''}`;
       $('[data-cl=acts]',sec).replaceChildren(toFrag(acts));$('[data-cl=box]',sec).hidden=!$('[data-cl=acts]',sec).children.length;
     });
     sec.addEventListener('click',async e=>{
       const k=e.target.closest('[data-cl-do]')?.dataset.clDo;if(!k)return;
       try{
         if(k==='sync'||k==='full'){const n=await Cloud.sync({full:k==='full'});const s=Cloud.state.peek();toast(s.status==='ok'?`تمت المزامنة${n?` · ${nf.format(n)} تحديث`:''}`:s.msg||CL_ST[s.status],s.status==='ok'?'ok':'warn');return}
+        if(k==='min'){if(await Dlg.confirm({title:`إلزام كل الأجهزة بالنسخة ${APP_VERSION}؟`,text:`الأجهزة التي تعمل بنسخة أقدم (من 1.7.0 فصاعداً) ستستقبل البيانات لكنها لن ترسل أي تعديل حتى تُحدَّث. استخدمه بعد تحديث كل الفريق.${Cloud.minClient?` الحد الحالي: ${Cloud.minClient}.`:''}`,ok:'إلزام'})){await Cloud.setMinClient();toast(`أصبحت ${APP_VERSION} الحد الأدنى`,'ok')}return}
         if(k==='connect')return openCloudPw({title:'الاتصال بالسحابة',text:'أدخل كلمة مرور حسابك لتفعيل المزامنة على هذا الجهاز.',run:pw=>Cloud.connect(pw)});
         if(k==='boot')return openCloudPw({title:'تهيئة السحابة',text:'تُرفع بيانات دخولك المحمية ومفتاح التحقق، ثم كل بيانات الجمعية مشفّرة. تُنفَّذ مرة واحدة لكل جمعية.',secret:true,run:(pw,sc,step)=>Cloud.bootstrap(sc,pw,step)});
         if(k==='upload')return openCloudPw({title:'رفع كل البيانات',text:'يُعاد رفع كل الملفات والحسابات والصور إلى السحابة.',run:async(pw,_s,step)=>{await repo.authFor(pw);await Cloud.uploadAll(step)}});
@@ -7755,6 +7777,7 @@ VIEWS.test=function(){
     const z=zipBlob([{name:'صورة شخصية.png',data:te.encode('123456789')}]),u=new DataView(await z.arrayBuffer()),n=te.encode('صورة شخصية.png').length;
     return u.getUint32(0,true)===0x04034b50&&u.getUint32(14,true)===0xCBF43926&&u.getUint16(6,true)===0x0800&&u.getUint32(u.byteLength-22,true)===0x06054b50&&u.getUint16(u.byteLength-12,true)===1&&n>0&&safeFile('a/b:c')==='a b c'});
   t('فترة الفواتير: الإعدادات الجاهزة والمخصصة والمقلوبة',()=>{let bad=false;try{invRange('x','2026-03','2026-01')}catch{bad=true}const r=invRange('m3');return bad&&invRange('x','2026-01','2026-03').to==='2026-03'&&monthsBetween(r.from,r.to).length===3&&invRange('m0').from===monthKey()});
+  t('مقارنة النسخ وبوابة الحد الأدنى',()=>verCmp('1.10.0','1.9.9')===1&&verCmp('1.7.0','1.7.0')===0&&verCmp('','1.0.0')===-1&&!isOutdated('')&&!isOutdated(APP_VERSION)&&isOutdated('99.0.0'));
   t('أسماء الأشهر ميلادية',()=>monthName('2026-10')==='أكتوبر 2026'&&monthName('2026-03').startsWith('مارس')&&MONTHS_AR.length===12);
   (async()=>{
     let pass=0;const rows=[];

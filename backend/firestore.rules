@@ -23,6 +23,8 @@ service cloud.firestore {
       match /meta/pulse { allow read, write: if member(o); }
       // المفتاح العام للتسجيل: ينشره مدير النظام ويقرؤه خادم التوقيع
       match /meta/regkey { allow read: if member(o); allow write: if admin(o); }
+      // الحد الأدنى لنسخة التطبيق: يكتبه المدير ويقرؤه الجميع
+      match /meta/app { allow read: if member(o); allow write: if admin(o); }
       match /meta/{d} { allow read: if member(o); allow write: if false; }
 
       // وثيقة لكل يتيم: الملف والكفالات والمساعدات والمتابعات
@@ -95,17 +97,20 @@ service cloud.firestore {
       // نسخ السحابة الاحتياطية: مشفّرة بمفتاح بيانات الجمعية على جهاز المدير؛ للمدير وحده
       match /backups/{id} { allow read, write: if admin(o); }
       match /backupChunks/{id} { allow get, create, update, delete: if admin(o); allow list: if false; }
-      // سجل التدقيق: كل دور كاتب يرفع صفوف جهازه (الوثيقة = صف واحد، معرّفها = ساعته المنطقية)؛ القراءة للمدير وحده
+      // سجل التدقيق: حقل u يجب أن يطابق هوية التوكن فلا يُنسب صف لمستخدم آخر (من 1.7.0)
+      // كل دور كاتب يرفع صفوف جهازه (الوثيقة = صف واحد، معرّفها = ساعته المنطقية)؛ القراءة للمدير وحده
       // لا تعديل ولا حذف؛ يُسمح فقط بإعادة رفع الصف نفسه دون تغيير (إعادة محاولة بعد انقطاع)
       match /audit/{id} {
         allow read: if admin(o);
         allow create: if writer(o)
-          && request.resource.data.keys().hasOnly(['d', 'h', 'ts'])
+          && request.resource.data.keys().hasOnly(['d', 'h', 'ts', 'u'])
+          && request.resource.data.u == request.auth.uid
           && request.resource.data.d is string && request.resource.data.d.size() < 20000
           && request.resource.data.h is string && request.resource.data.h == id;
         allow update: if writer(o)
           && request.resource.data.d == resource.data.d
-          && request.resource.data.h == resource.data.h;
+          && request.resource.data.h == resource.data.h
+          && request.resource.data.u == request.auth.uid;
         allow delete: if false;
       }
     }
