@@ -1,0 +1,2 @@
+-keep class org.ghiras.app.push.** { *; }
+-dontwarn org.json.**

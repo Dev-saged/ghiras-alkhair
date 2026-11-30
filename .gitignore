@@ -1,3 +1,10 @@
-node_modules/
+node_modules
 .firebase/
 *-debug.log
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/keystore.properties
+*.jks
+.kotlin/

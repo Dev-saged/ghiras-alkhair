@@ -4,6 +4,7 @@ Keep under 5KB. No code. Update by 2 lines after every change.
 
 ## Files
 - `index.html` — كل التطبيق (~7350 سطر، CSS+JS مضمّن): PWA كفالة أيتام، RTL، IndexedDB، مزامنة Firestore REST.
+- `android/` تطبيق أندرويد أصلي (Kotlin + Compose): `Config.kt` الإعداد الوحيد، `core/` تشفير وتطبيع وHLC مطابقة للويب، `data/Cloud.kt` محرك المزامنة (pulse ← minClient ← رفع ← سحب)، `Store` SQLite، `SecureStore` Keystore، `ui/` الشاشات، `push/` FCM. الاختبارات: `ContractTest` و`InteropTest` (مع `backend/tests/android.e2e.mjs`) و`ScreenshotTest`. CI: `.github/workflows/android.yml` يبني APK ويرفعه لـReleases.
 - `contract/` عقد البيانات: `schema.json` + `vectors.json` (174 متجهاً) يولّدهما `gen.mjs` ويتحقق منهما `verify-web.mjs`؛ الأندرويد يقرأ نفس المتجهات.
 - `backend/tests/` اختبارات القواعد (`rules.test.mjs`) ومزامنة جهازين حقيقية (`sync.e2e.mjs` عبر `stack.mjs`: الـWorker الحقيقي + محاكيا Firestore وAuth) · CI في `.github/workflows/contract.yml`.
 - `backend/` نسخة مرجعية من قواعد Firestore وWorker المنشورَين (تُنشر يدوياً) · `sw.js` service worker · `version.json` إشعار التحديث · `.claude/skills/*` مراجع · `.claude/session-handoff.md` حالة آخر جلسة.
