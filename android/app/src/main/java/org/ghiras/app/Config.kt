@@ -15,9 +15,9 @@ object Config {
     const val ID_BASE = "https://identitytoolkit.googleapis.com"
     const val ST_BASE = "https://securetoken.googleapis.com"
 
-    // الإشعارات (FCM): من Firebase Console ← إعدادات المشروع ← تطبيق أندرويد. فارغ = الإشعارات معطّلة
-    const val FCM_APP_ID = ""
-    const val FCM_SENDER_ID = ""
+    // الإشعارات (FCM): تُحقن وقت البناء من Firebase تلقائياً في CI؛ فارغ = الإشعارات معطّلة
+    val FCM_APP_ID: String = BuildConfig.FCM_APP_ID
+    val FCM_SENDER_ID: String = BuildConfig.FCM_SENDER_ID
 
     // التحديثات: version.json في المستودع
     const val UPDATE_URL = "https://raw.githubusercontent.com/Dev-saged/ghiras-alkhair/main/version.json"

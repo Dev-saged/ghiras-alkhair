@@ -1,0 +1,10 @@
+# نشر الـWorker من GitHub Actions (deploy-backend.yml). keep_vars يُبقي متغيرات اللوحة، والأسرار لا تُمسّ عند النشر.
+name = "ghiras-worker"
+main = "ghiras-worker.js"
+compatibility_date = "2024-09-23"
+workers_dev = true
+keep_vars = true
+
+[[r2_buckets]]
+binding = "MEDIA"
+bucket_name = "ghiras-media"

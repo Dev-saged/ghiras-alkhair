@@ -5,6 +5,8 @@ on:
   pull_request:
     paths: ['android/**','contract/**']
   workflow_dispatch:
+permissions:
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -18,6 +20,13 @@ jobs:
         if: ${{ env.KS != '' }}
         env: {KS: '${{ secrets.SIGNING_KEYSTORE_B64 }}'}
         run: echo "$KS" | base64 -d > $RUNNER_TEMP/release.jks && echo "SIGNING_STORE_FILE=$RUNNER_TEMP/release.jks" >> $GITHUB_ENV
+      - uses: actions/setup-node@v4
+        with: {node-version: 22}
+      # إعداد الإشعارات تلقائياً من Firebase (ينشئ تطبيق الأندرويد إن لم يوجد)
+      - name: FCM config
+        continue-on-error: true
+        env: {FIREBASE_SA: '${{ secrets.FIREBASE_SA }}'}
+        run: '[ -z "$FIREBASE_SA" ] || node backend/tools/fcm-config.mjs'
       - name: contract tests + release APK
         working-directory: android
         env:
@@ -27,8 +36,9 @@ jobs:
         run: ./gradlew --no-daemon testDebugUnitTest --tests org.ghiras.app.ContractTest assembleRelease
       - uses: actions/upload-artifact@v4
         with: {name: ghiras-apk, path: android/app/build/outputs/apk/release/*.apk}
+      # يُنشر الإصدار فقط بمفتاح التوقيع الدائم، كي تُحدَّث النسخ المثبّتة فوق بعضها
       - name: release on main
-        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push' && env.SIGNING_STORE_FILE != ''
         env: {GH_TOKEN: '${{ github.token }}'}
         run: |
           V=$(python3 -c "import json;print(json.load(open('version.json'))['version'])")

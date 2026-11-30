@@ -19,6 +19,9 @@ android {
         targetSdk = 35
         versionName = appVersion
         versionCode = appVersion.split(".").let { (a, b, c) -> a.toInt() * 10000 + b.toInt() * 100 + c.toInt() }
+        // إعداد FCM يُحقن وقت البناء (من fcm-config.mjs في CI) فلا يُكتب في الكود
+        buildConfigField("String", "FCM_APP_ID", "\"${System.getenv("FCM_APP_ID") ?: ""}\"")
+        buildConfigField("String", "FCM_SENDER_ID", "\"${System.getenv("FCM_SENDER_ID") ?: ""}\"")
     }
     signingConfigs {
         create("release") {

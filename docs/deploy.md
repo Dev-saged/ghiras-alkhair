@@ -1,23 +1,24 @@
-# النشر (ساجد)
+# النشر
 
-## 1. قواعد Firestore (كل إصدار يغيّر `backend/firestore.rules`)
-Firebase Console ← مشروع `ghiras-alkhair` ← Firestore Database ← Rules ← الصق محتوى `backend/firestore.rules` كاملاً ← Publish.
+كل شيء يُنشر تلقائياً من GitHub عند الدمج في `main`:
+- الموقع: GitHub Pages.
+- القواعد والـWorker وربط R2: `.github/workflows/deploy-backend.yml` (`backend/wrangler.toml`).
+- تطبيق الأندرويد: `.github/workflows/android.yml` يبني APK موقّعاً ويضعه في Releases، ويهيّئ الإشعارات من Firebase تلقائياً (`backend/tools/fcm-config.mjs`).
 
-## 2. الـWorker
-Cloudflare ← Workers & Pages ← `ghiras-worker` ← Edit code ← الصق `backend/ghiras-worker.js` كاملاً ← Deploy.
+## الأسرار (مرة واحدة): GitHub ← المستودع ← Settings ← Secrets and variables ← Actions ← New repository secret
+| الاسم | من أين |
+|---|---|
+| `CLOUDFLARE_API_TOKEN` | Cloudflare ← My Profile ← API Tokens ← Create Token ← قالب «Edit Cloudflare Workers» |
+| `CLOUDFLARE_ACCOUNT_ID` | Cloudflare ← Workers & Pages ← العمود الجانبي «Account ID» |
+| `FIREBASE_SA` | نفس JSON حساب الخدمة الموجود في سر الـWorker `FIREBASE_SA` (Firebase ← Project settings ← Service accounts ← Generate new private key) |
+| `SIGNING_KEYSTORE_B64` · `SIGNING_STORE_PASSWORD` · `SIGNING_KEY_ALIAS` · `SIGNING_KEY_PASSWORD` | مفتاح التوقيع الدائم للتطبيق (سُلّم لساجد؛ احتفظ بنسخة آمنة: فقدانه يمنع تحديث التطبيق المثبّت) |
 
-## 3. حاوية الصور R2 (مرة واحدة، من 1.8.0)
-1. Cloudflare ← R2 ← Create bucket ← الاسم `ghiras-media` (الموقع تلقائي).
-2. `ghiras-worker` ← Settings ← Bindings ← Add ← R2 bucket ← Variable name: `MEDIA` ← Bucket: `ghiras-media` ← Save، ثم Deploy.
-3. في التطبيق (حساب المدير): الإعدادات ← المزامنة السحابية ← «نقل الصور إلى R2». يمكن إيقافه وإكماله لاحقاً.
-4. بعد تحديث كل الأجهزة: «إلزام النسخة» حتى لا يبقى جهاز قديم لا يرى صور R2.
+بعد إضافتها: Actions ← deploy-backend ← Run workflow (أو أي دمج في main).
 
-قبل ربط الحاوية يستمر التطبيق بالطريقة القديمة تلقائياً، فلا يتعطل شيء.
+## بعد أول نشر
+1. حاوية R2 `ghiras-media` أُنشئت. من حساب المدير: الإعدادات ← المزامنة ← «نقل الصور إلى R2».
+2. بعد تحديث كل الأجهزة: «إلزام النسخة».
+3. الإشعارات: كل مستخدم يفعّلها من الإعدادات (اليتيم من صفحته).
 
-## 4. الإشعارات (من 2.0.0)
-- لا أسرار جديدة: مفاتيح VAPID تُولَّد تلقائياً أول مرة وتُحفظ في Firestore (مجموعة `server`، لا تصلها القواعد).
-- لتطبيق الأندرويد (FCM): Google Cloud Console ← مشروع `ghiras-alkhair` ← APIs ← فعّل «Firebase Cloud Messaging API». حساب الخدمة الافتراضي `firebase-adminsdk` يملك الصلاحية.
-- كل مستخدم يفعّلها من: الإعدادات ← الإشعارات (اليتيم من صفحته الرئيسية). تعمل في Chrome والتطبيق المثبّت على الشاشة الرئيسية.
-
-## الترتيب الآمن لكل إصدار
-القواعد ← الـWorker ← تحديث التطبيق على الأجهزة ← «إلزام النسخة» من المدير.
+## الترتيب الآمن
+القواعد ← الـWorker ← التطبيق (يضمنه ترتيب المهام في deploy-backend). الموقع 2.0 يعمل مع الخلفية القديمة حتى تُنشر (رجوع تلقائي للصور، وتأجيل سجل التدقيق والإشعارات).
