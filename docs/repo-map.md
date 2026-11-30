@@ -43,6 +43,8 @@ JS(~1124-7350): ثوابت1126·أدوات1152·إشارات1188·حالة1209·
 
 - v1.9.0 مركز القيادة (قسم ٣٨ب، يغلّف VIEWS.dashboard بعد ٣٨): `ROLE_TITLE`، `ACTS` (أول 4 إجراءات يملكها الدور)، `queue()` (كفالات الشهر، متابعات متأخرة/خلال أسبوع، طلبات التعديل والتسجيل، تنبيهات مختارة) و`syncText` لحالة الحفظ؛ تبويبات `ov/an/ac` تنقل عقد ٣٨ (hero/kpis/dx/activity) دون إعادة رسمها، والتبويب محفوظ في localStorage. CSS «مركز القيادة» قبل @media print.
 
+- v2.0.0 الإشعارات: الـWorker `EV` (aid/sp لليتيم، cr/reg للمدير ومسؤول الحالات)، `webPush` (RFC 8291 + VAPID مولّد في `server/vapid`)، `fcmPush`، `pushSubs` (قواعد مغلقة)، تنظيف 404/410؛ العميل `evq/evAdd/notify` في `push()` بعد نجاح الرفع (لا في uploadAll)، `pushEnable/pushDisable`، `pushCard()` في الإعدادات وبوابة اليتيم، `sw.js` يعرض الإشعار ويفتح الرابط.
+
 ## Solved bugs (never reintroduce)
 - v1.3.1 صور: `compressImage` يقرأ الملف فوراً ويكشف الصيغة من البايتات (`sniffImage`) ولا يثق بـfile.type؛ HEIC (v1.3.4) بلا ملفات إضافية: `Lib.ensure('heic')` (jsdelivr+SHA، كاش libs) ثم `patchHeic` يزيل new Function فيعمل في iframe srcdoc تحت CSP الصارمة (لا تُخفَّف). `imgSource` مشترك لـcompressImage/regCompress/صورة الموظف/الختم؛ `keepRawImage` يحفظ الأصل بدل الرفض (≤6MB، التسجيل ≤820KB) وIMG_NA معاينة بديلة. SW: طلبات iframe لا تُخزَّن كصفحة التطبيق.
 - v1.3.1 تدقيق: كان `audit` محلياً بلا مزامنة. الآن `Cloud.pushAudit`/`cloudApplyAudit` (مجموعة `audit`؛ القاعدة في backend/firestore.rules؛ صف معيب لا يحجب). صفوف sync/seed/backup محلية (تجنّب حلقة).

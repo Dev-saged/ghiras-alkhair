@@ -53,6 +53,7 @@ await withPage(async pg=>{
     app:'meta/app: min="MAJOR.MINOR.PATCH" (admin only). Clients with APP_VERSION < min pull but never push. Bumping pulse.app notifies clients.',
     merge:'Last-writer-wins per record by _hlc string comparison (fixed-width base36), ties keep local.',
     crypto:'Password: PBKDF2-SHA256(NFKC(pw), salt, iter) → 512 bits; auth=hex(first 32 bytes), verifier=hex(sha256(first 32)), KEK=last 32 bytes (AES-GCM). Field token: "g1.<b64u iv12>.<b64u ct+tag>" with AAD "<store>|<field>|<id>". Data keys: HKDF-SHA256(masterKey, salt="ghiras-alkhair", info="ghiras/aes-gcm/v1" | "ghiras/blind-index/v1"). Blind index: b64u(HMAC(kind+":"+normBI(kind,value)))[0..16 bytes].',
+    push:'Worker /v1/push/key (VAPID public, auto-generated in server/vapid) · /v1/push/sub {session, kind:web|fcm, sub:{endpoint,keys}|{token}, types[]} · /v1/push/unsub {session,id} · /v1/notify {session, events:[{t:aid|sp|cr, oid, m?}]}. Clients emit events after a successful data push: aid (new aid record, _created==_hlc), sp (sponsorship status received, m=month), cr (orphan pending change request). Payloads carry no personal data.',
     tokenClaims:'Custom token (Worker): uid=user id · claims {org, role|"must", oid (orphan only), ep (session epoch; must equal sessions/{uid}.ep)}.'
   };
   writeFileSync(new URL('schema.json',import.meta.url),JSON.stringify({contractVersion:CONTRACT_VERSION,...out.schema,docs},null,2)+'\n');

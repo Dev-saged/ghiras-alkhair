@@ -474,6 +474,7 @@ a.row:hover{background:color-mix(in oklch,var(--ink) 4%,transparent)}
 .meter[data-s="3"] i:nth-child(-n+3),.meter[data-s="4"] i{background:var(--ok)}
 .code-box{direction:ltr;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.98rem;letter-spacing:.05em;line-height:1.9;padding:var(--s4);border-radius:16px;border-start-end-radius:5px;background:var(--card-2);border:1.5px dashed var(--line-hi);text-align:center;word-break:break-word;user-select:all;-webkit-user-select:all}
 .check{display:flex;align-items:center;gap:12px;min-height:44px;cursor:pointer;font-size:var(--fs-200)}
+.checks{display:grid;gap:2px;margin-block-end:var(--s3)}
 .check input{width:22px;height:22px;flex:none;accent-color:var(--leaf-600)}
 .btn.busy{pointer-events:none}
 .btn.busy>*{opacity:0}
@@ -1056,6 +1057,7 @@ details.adv[open] summary{margin-block-end:8px}
   <symbol id="i-offline" viewBox="0 0 24 24"><path d="M3 3l18 18"/><path d="M8.3 8.6A6 6 0 0 0 7 18.5h10"/><path d="M11 6.6A6 6 0 0 1 18 9.5a4 4 0 0 1 2.4 7.1"/></symbol>
   <symbol id="i-leaf" viewBox="0 0 24 24"><path d="M5 19C5 10.5 10.5 5 19 5c0 8.5-5.5 14-14 14Z"/><path d="M5 19l8-8"/></symbol>
   <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5M12 7.8v.2"/></symbol>
+  <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6.5 16.5V11a5.5 5.5 0 0 1 11 0v5.5l1.5 2H5l1.5-2Z"/><path d="M10 20.5a2.2 2.2 0 0 0 4 0"/><path d="M12 3v1.5"/></symbol>
   <symbol id="i-alert" viewBox="0 0 24 24"><path d="M10.3 4.3 2.9 17.5A2 2 0 0 0 4.6 20.5h14.8a2 2 0 0 0 1.7-3L13.7 4.3a2 2 0 0 0-3.4 0Z"/><path d="M12 9.5v4.5M12 17.2v.2"/></symbol>
   <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 9.5h17M8 3v4M16 3v4"/><path d="M12 13.2c0-.9.6-1.5 1.5-1.5 0 .9-.6 1.5-1.5 1.5Zm0 0v3.3"/></symbol>
   <symbol id="i-activity" viewBox="0 0 24 24"><path d="M3.5 12h3.8l2.4-6 4.6 12 2.4-6h3.8"/></symbol>
@@ -1166,7 +1168,7 @@ details.adv[open] summary{margin-block-end:8px}
 <script>
 'use strict';
 /* ══════════ ١ الثوابت ══════════ */
-const APP_VERSION='1.9.0';
+const APP_VERSION='2.0.0';
 // إعداد السحابة الثابت: يتصل كل جهاز تلقائياً
 const CLOUD_PRESET=Object.freeze({project:'ghiras-alkhair',apiKey:'AIzaSyCmVmQHkelH4t6-STrbBr9CXOb14xuEg8c',worker:'https://ghiras-worker.dev-mr07.workers.dev',org:'ghras'});
 const LITE=document.documentElement.dataset.lite==='1';
@@ -3204,6 +3206,23 @@ const SP_STATUS=Object.freeze({received:['مستلمة','ok'],pending:['قيد �
 const SP_LEGACY=Object.freeze({paid:'received',due:'pending',held:'notArrived',cancelled:'notArrived'});
 const spStatus=s=>SP_LEGACY[s]||s||'';
 const selfHas=(o,k)=>k==='guardianNid'?!!o.gnid:k==='accountNumber'?!!o.acct:!isEmpty(o[k]);
+// بطاقة الإشعارات لكل دور: ما يخصه فقط
+const PUSH_TYPES=Object.freeze({orphan:[['aid','مساعدة جديدة لملفي'],['sp','تسجيل استلام كفالتي']],admin:[['cr','طلبات التعديل من الأيتام'],['reg','طلبات التسجيل الجديدة']],officer:[['cr','طلبات التعديل من الأيتام'],['reg','طلبات التسجيل الجديدة']]});
+function pushCard(){
+  const types=PUSH_TYPES[repo.role]||[];if(!types.length)return null;
+  const el=toFrag(html`<section class="set-group rise" style="--i:2"><h4>الإشعارات</h4><div class="list">
+    <div class="set-row"><span class="r-ic">${icon('bell')}</span><div class="r-t"><b data-pu="st">—</b><small data-pu="sub">تصلك على هذا الجهاز حتى والتطبيق مغلق</small></div></div>
+    <div class="set-stack"><div class="checks">${types.map(([k,l])=>html`<label class="check"><input type="checkbox" data-pt="${k}"><span>${l}</span></label>`)}</div>
+    <div class="btn-row"><button type="button" class="btn btn-primary btn-sm" data-pu="on">${icon('bell','sm')}<span>تفعيل الإشعارات</span></button><button type="button" class="btn btn-line btn-sm" data-pu="off">${icon('x','sm')}<span>إيقاف</span></button></div></div></div></section>`).firstElementChild;
+  const paint=()=>{const i=Cloud.pushInfo(),sup=Cloud.pushSupported(),perm=sup?Notification.permission:'';
+    $('[data-pu=st]',el).textContent=!sup?'هذا المتصفح لا يدعم الإشعارات':perm==='denied'?'الإشعارات محظورة من إعدادات المتصفح':i?'الإشعارات مفعّلة على هذا الجهاز':'الإشعارات متوقفة';
+    $$('[data-pt]',el).forEach(c=>{c.checked=i?i.types.includes(c.dataset.pt):true;c.disabled=!sup});
+    $('[data-pu=on]',el).querySelector('span').textContent=i?'حفظ الاختيار':'تفعيل الإشعارات';$('[data-pu=on]',el).disabled=!sup;$('[data-pu=off]',el).hidden=!i};
+  el.addEventListener('click',async e=>{const k=e.target.closest('[data-pu]')?.dataset.pu;if(k!=='on'&&k!=='off')return;
+    try{if(k==='on'){if(!Cloud.linked)throw new DataError('اتصل بالسحابة أولاً حتى تصلك الإشعارات');const t=$$('[data-pt]',el).filter(c=>c.checked).map(c=>c.dataset.pt);if(!t.length)throw new DataError('اختر نوعاً واحداً على الأقل');const b=e.target.closest('button');b.disabled=true;try{await Cloud.pushEnable(t)}finally{b.disabled=false}toast('فُعّلت الإشعارات على هذا الجهاز','ok')}
+      else{await Cloud.pushDisable();toast('أُوقفت الإشعارات على هذا الجهاز','ok')}}catch(err){toast(err.message,'error')}paint()});
+  paint();return el;
+}
 function portalView(){
   const s=repo.session.peek(),oid=s?.user.orphanId;let tk=0,data=null,draft={},busy=false;
   const onDispose=disposer(),urls=[];onDispose(()=>urls.forEach(u=>URL.revokeObjectURL(u)));
@@ -3211,6 +3230,7 @@ function portalView(){
     <div class="b-body"><p class="eyebrow">${icon('leaf')}<span>${greeting()}</span></p><h2 style="font-size:var(--fs-700)">${s?.user.displayName||''}</h2><p class="sub">${APP.brand.promise}</p></div></div></section>
     <div data-bind="portal" class="portal"><div class="card"><div class="skel" style="height:20px;width:50%"></div><div class="skel" style="height:14px;width:70%;margin-top:12px"></div></div></div>`);
   const box=$('[data-bind=portal]',el);
+  {const pc=pushCard();if(pc)box.after(pc)}
   const lab=k=>raw(`${esc(fieldLabel(k))}${SELF_REQ.includes(k)?'<i class="rq" aria-hidden="true">*</i>':''}`);
   const val=(o,k)=>draft[k]??(SELF_SECRET.includes(k)?'':o[k]??'');
   const inp=(o,k,{type='text',mode='',dir='',max=80}={})=>{const id=`sf-${k}`,sec=SELF_SECRET.includes(k),saved=sec&&(selfHas(o,k)||(k==='motherNid'&&o.motherNid));return html`<div class="field"><input id="${id}" name="${k}" type="${type}" placeholder=" " value="${type==='date'?parseDateAny(val(o,k)).iso:val(o,k)}" maxlength="${max}" autocomplete="off" spellcheck="false"${dir?raw(` dir="${dir}"`):''}${mode?raw(` inputmode="${mode}"`):''}${type==='date'?raw(` max="${localDate()}"`):''}><label for="${id}">${lab(k)}</label><small data-hint>${saved?'محفوظ ✓ — اكتب قيمة جديدة لتغييره':''}</small></div>`};
@@ -6245,11 +6265,37 @@ const Cloud=(()=>{
     }
     const kid=(st,r,k)=>put(kidField(st,r?r.id:k.id),JSON.stringify(r||{_del:1,s:st,id:String(k.id),_hlc:k.h||''}));
     if(b){for(const[st,key] of KID_LEG)for(const r of b[key]||[])kid(st,r)}
-    else for(const k of s.kids.values()){const r=await repo.cloudChild(k.s,k.id);if(r!==undefined)kid(k.s,r,k)}
+    else for(const k of s.kids.values()){const r=await repo.cloudChild(k.s,k.id);if(r!==undefined)kid(k.s,r,k);
+      // أحداث الإشعار: مساعدة جديدة أو كفالة مستلمة لهذا اليتيم
+      if(r&&!r._del){if(k.s==='aid'&&r._created&&r._created===r._hlc)evAdd({t:'aid',oid});else if(k.s==='sponsorships'&&spStatus(r.status)==='received')evAdd({t:'sp',oid,m:r.month})}}
     if(b)mask.push('d');
     return mask.length?upm('orphans',oid,f,mask):null;
   }
   const flatDoc=(s,id,r,h)=>{if(r===null)return up(s,id,{del:FV.b(1),h:FV.s(h||'')});const f={d:FV.s(JSON.stringify(r)),h:FV.s(r._hlc||'')};if(s==='changeRequests'){f.oid=FV.s(r.orphanId||'');f.st=FV.s(r.status||'pending')}return up(s,id,f)};
+  // الإشعارات (من 2.0.0): أحداث موجزة تُرسل للـWorker بعد نجاح الرفع، والاشتراك Web Push لكل جهاز
+  let evq=null;
+  const evAdd=e=>{if(evq&&e.oid)evq.push(e)};
+  function notify(ev){if(!ev.length||!tok||wmust)return;W('/v1/notify',{session:wses,events:ev.slice(0,50)}).catch(()=>{})}
+  const PUSH_KEY='ghiras.push';
+  const pushInfo=()=>{try{return JSON.parse(localStorage.getItem(PUSH_KEY)||'null')}catch{return null}};
+  const pushSupported=()=>'serviceWorker' in navigator&&'PushManager' in window&&typeof Notification==='function';
+  async function pushEnable(types){
+    if(!tok)throw new CloudError('UNAUTHENTICATED',401);
+    if(!pushSupported())throw new DataError('هذا المتصفح لا يدعم الإشعارات؛ استخدم Chrome أو ثبّت التطبيق على الشاشة الرئيسية');
+    if(await Notification.requestPermission()!=='granted')throw new DataError('لم يُسمح بالإشعارات؛ فعّلها من إعدادات المتصفح لهذا الموقع');
+    const reg=await navigator.serviceWorker.ready,{key}=await W('/v1/push/key',{}),opts={userVisibleOnly:true,applicationServerKey:b64u.dec(key)};
+    let sub=await reg.pushManager.getSubscription();
+    try{if(!sub)sub=await reg.pushManager.subscribe(opts)}catch{await sub?.unsubscribe().catch(()=>{});sub=await reg.pushManager.subscribe(opts)}
+    const j=sub.toJSON(),r=await W('/v1/push/sub',{session:wses,kind:'web',sub:{endpoint:j.endpoint,keys:j.keys},types});
+    try{localStorage.setItem(PUSH_KEY,JSON.stringify({id:r.id,types}))}catch{}
+    return r.id;
+  }
+  async function pushDisable(){
+    const i=pushInfo();
+    try{const sub=await (await navigator.serviceWorker.ready).pushManager.getSubscription();await sub?.unsubscribe()}catch{}
+    if(i?.id&&tok)await W('/v1/push/unsub',{session:wses,id:i.id}).catch(()=>{});
+    try{localStorage.removeItem(PUSH_KEY)}catch{}
+  }
   // الصور في R2 عبر الـWorker (من 1.8.0)؛ إن لم تُربط الحاوية بعد يعود تلقائياً للأجزاء داخل Firestore
   let r2=null;
   async function r2Fetch(path,{body,headers={},timeout=90000}){
@@ -6308,11 +6354,12 @@ const Cloud=(()=>{
       else if(e.store==='selfSubs')subs.add(e.id);
       else if(CLOUD_FLAT.includes(e.store))flat.set(`${e.store}\u0001${e.id}`,e);
     }
-    const writes=[];
+    const writes=[];evq=isM?null:[];
     for(const[id,x] of oids){const w=await orphanWrite(id,x);if(w)writes.push(w)}
-    for(const e of flat.values()){const r=await repo.cloudRaw(e.store,e.id);if(r!==undefined)writes.push(flatDoc(e.store,String(e.id),r,e.hlc))}
+    for(const e of flat.values()){const r=await repo.cloudRaw(e.store,e.id);if(r!==undefined)writes.push(flatDoc(e.store,String(e.id),r,e.hlc));if(e.store==='changeRequests'&&role==='orphan'&&r&&(r.status||'pending')==='pending')evAdd({t:'cr',oid:r.orphanId})}
     for(const id of subs){const sb=await repo.selfSub(id);if(sb)writes.push(up('selfSubs',id,{d:FV.s(JSON.stringify(sb)),h:FV.s(sb._hlc),oid:FV.s(id)}))}
     await flush(writes,{orphans:0,selfSubs:0,...Object.fromEntries(CLOUD_FLAT.map(s=>[s,0]))});
+    {const ev=evq||[];evq=null;notify(ev)}
     for(const[id,h] of media)if(!(await tryCommit(await mediaWrites(id,h))))rejected++;
     // رفض حسابات المستخدمين لا يوقف بقية الرفع ولا السحب؛ تبقى في الطابور وتُعاد لاحقاً
     const held=new Set();
@@ -6651,7 +6698,7 @@ const Cloud=(()=>{
   const act=()=>{const t=Date.now();if(t-lastAct<4000||!tok)return;lastAct=t;const was=idle>=3;idle=0;if(was){clearTimeout(pushT);pushT=setTimeout(()=>sync(),200)}arm()};
   for(const ev of ['pointerdown','keydown','touchstart'])addEventListener(ev,act,{passive:true,capture:true});
   addEventListener('online',()=>{const s=repo.session.peek();if(tok)later(800);else if(s&&!s.user.mustChange&&held&&state.peek().status!=='mismatch')start(s)});
-  return{cfg,state,api,sync,start,stop,connect,prime,cloudLogin,bootstrap,uploadAll,setMinClient,migrateMedia,get r2(){return r2},get minClient(){return minV},revealRemote,deleteAccount,bundleOf,backupList,backupPush,backupFetch,backupDrop,regTokens,regMedia,regMediaDrop,publishRegKey,regStatus,get linked(){return !!tok}};
+  return{cfg,state,api,sync,start,stop,connect,prime,cloudLogin,bootstrap,uploadAll,setMinClient,migrateMedia,pushEnable,pushDisable,pushInfo,pushSupported,get r2(){return r2},get minClient(){return minV},revealRemote,deleteAccount,bundleOf,backupList,backupPush,backupFetch,backupDrop,regTokens,regMedia,regMediaDrop,publishRegKey,regStatus,get linked(){return !!tok}};
 })();
 
 /* ══════════ ٤٠ السحابة: الواجهات والحسابات وبوابة اليتيم ══════════ */
@@ -6757,6 +6804,7 @@ Object.assign(ACTIONS,{
       <div class="set-row"><span class="r-ic">${icon('globe')}</span><div class="r-t"><b data-cl="st">—</b><small data-cl="sub">—</small></div><button type="button" class="btn btn-line btn-sm" data-cl-do="sync">${icon('refresh','sm')}<span>مزامنة</span></button></div>
       <div class="set-stack" data-cl="box"><div class="btn-row" data-cl="acts"></div></div></div></section>`).firstElementChild;
     el.children[1].after(sec);
+    {const pc=pushCard();if(pc)sec.after(pc)}
     const B=(k,ic,l,cls='btn-line')=>html`<button type="button" class="btn ${cls} btn-sm" data-cl-do="${k}">${icon(ic,'sm')}<span>${l}</span></button>`;
     effect(()=>{
       const s=Cloud.state(),on=Cloud.linked;

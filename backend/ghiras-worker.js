@@ -4,6 +4,7 @@
 // مسارات التسجيل العامة: /v1/reg/verify · /v1/reg/submit؛ وللفريق /v1/reg/codes · /v1/reg/status
 // إدارة الحسابات (للمدير): /v1/creds/put · /v1/creds/get · /v1/creds/delete
 // اختيارية: ALLOWED_ORIGINS (مفصولة بفواصل أو *) · ORGS (معرّفات الجمعيات المسموحة) · FIREBASE_PROJECT
+// الإشعارات (من 2.0.0): /v1/push/key · /v1/push/sub · /v1/push/unsub · /v1/notify — Web Push (VAPID يُولَّد تلقائياً ويُحفظ في server/vapid) وFCM لتطبيق الأندرويد
 // الصور (من 1.8.0): ربط حاوية R2 باسم MEDIA ← /v1/media/put · /v1/media/get · /v1/media/del (البايتات مشفّرة على الجهاز أصلاً)
 const te=new TextEncoder(),td=new TextDecoder();
 const b64u=b=>{const u=new Uint8Array(b);let s='';for(let i=0;i<u.length;i+=0x8000)s+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000));return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')};
@@ -28,7 +29,7 @@ async function jwtRS(env,payload){const s=await sa(env),h=b64uStr(JSON.stringify
 async function gToken(env){
   if(GTOK&&GTOK.exp>Date.now()+60e3)return GTOK.v;
   const s=await sa(env),now=Math.floor(Date.now()/1000);
-  const assertion=await jwtRS(env,{iss:s.email,scope:'https://www.googleapis.com/auth/datastore',aud:'https://oauth2.googleapis.com/token',iat:now,exp:now+3600});
+  const assertion=await jwtRS(env,{iss:s.email,scope:'https://www.googleapis.com/auth/datastore https://www.googleapis.com/auth/firebase.messaging',aud:'https://oauth2.googleapis.com/token',iat:now,exp:now+3600});
   const r=await fetch(env.OAUTH_URL||'https://oauth2.googleapis.com/token',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({grant_type:'urn:ietf:params:oauth:grant-type:jwt-bearer',assertion})});
   const j=await r.json().catch(()=>null);if(!r.ok||!j?.access_token)throw new HttpError(502,'GOOGLE_AUTH');
   GTOK={v:j.access_token,exp:Date.now()+(Number(j.expires_in)||3600)*1000};return GTOK.v;
@@ -215,6 +216,7 @@ const H={
       {update:{name:N(s,org,'regRequests',rid),fields:{d:{stringValue:JSON.stringify(rec)},h:{stringValue:hl}}},updateTransforms:[{fieldPath:'ts',setToServerValue:'REQUEST_TIME'}]},
       ...Object.keys(ph).map(k=>({update:{name:N(s,org,'regMedia',`${rid}__${k}`),fields:{b:{bytesValue:ph[k]},rid:{stringValue:rid},k:{stringValue:k}}}})),pulse(s,org,1,'regRequests')];
     if(!(await fs(env,':commit',{method:'POST',body:{writes},soft:true}))){const again=await fs(env,P(org,'regTokens',h));throw new HttpError(409,again?.fields?.st?.stringValue==='used'?'CODE_USED':'RESERVATION')}
+    try{await deliver(env,org,'reg',{})}catch{}
     return{ok:true,ref:rid.slice(0,8).toUpperCase()};
   },
   async '/v1/bootstrap'(env,org,body){
@@ -261,9 +263,95 @@ async function media(req,env,path,cors){
   }
   throw new HttpError(404,'NOT_FOUND');
 }
+// ── الإشعارات ──
+const MON=['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
+const cat=(...a)=>{const o=new Uint8Array(a.reduce((n,x)=>n+x.length,0));let i=0;for(const x of a){o.set(x,i);i+=x.length}return o};
+const hkdf=async(salt,ikm,info,len)=>new Uint8Array(await crypto.subtle.deriveBits({name:'HKDF',hash:'SHA-256',salt,info},await crypto.subtle.importKey('raw',ikm,'HKDF',false,['deriveBits']),len*8));
+let VAPID=null;
+// مفاتيح VAPID لكل جمعية: تُولَّد مرة وتُحفظ في مجموعة server (لا تصلها القواعد)
+async function vapid(env,org){
+  if(VAPID?.org===org)return VAPID;
+  let d=await fs(env,P(org,'server','vapid')),k=null;try{k=JSON.parse(d?.fields?.d?.stringValue||'null')}catch{}
+  if(!k){const kp=await crypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},true,['sign','verify']);const j=await crypto.subtle.exportKey('jwk',kp.privateKey);k={x:j.x,y:j.y,d:j.d};
+    const s=await sa(env),ok=await fs(env,':commit',{method:'POST',soft:true,body:{writes:[{update:{name:N(s,org,'server','vapid'),fields:{d:{stringValue:JSON.stringify(k)}}},currentDocument:{exists:false}}]}});
+    if(!ok){d=await fs(env,P(org,'server','vapid'));k=JSON.parse(d.fields.d.stringValue)}}
+  const key=await crypto.subtle.importKey('jwk',{kty:'EC',crv:'P-256',x:k.x,y:k.y,d:k.d,ext:true},{name:'ECDSA',namedCurve:'P-256'},false,['sign']);
+  VAPID={org,key,pub:b64u(cat(new Uint8Array([4]),unb64u(k.x),unb64u(k.y)))};return VAPID;
+}
+// تشفير الحمولة RFC 8291 (aes128gcm) وتوقيع VAPID RFC 8292
+async function webPush(env,org,sub,payload){
+  const v=await vapid(env,org),u=new URL(sub.endpoint),now=Math.floor(Date.now()/1000);
+  const h=b64uStr(JSON.stringify({typ:'JWT',alg:'ES256'})),b=b64uStr(JSON.stringify({aud:u.origin,exp:now+43200,sub:env.VAPID_SUBJECT||'mailto:admin@ghiras.org'}));
+  const jwt=`${h}.${b}.${b64u(await crypto.subtle.sign({name:'ECDSA',hash:'SHA-256'},v.key,te.encode(h+'.'+b)))}`;
+  const ua=unb64u(sub.keys.p256dh),auth=unb64u(sub.keys.auth),as=await crypto.subtle.generateKey({name:'ECDH',namedCurve:'P-256'},true,['deriveBits']);
+  const asPub=new Uint8Array(await crypto.subtle.exportKey('raw',as.publicKey));
+  const shared=new Uint8Array(await crypto.subtle.deriveBits({name:'ECDH',public:await crypto.subtle.importKey('raw',ua,{name:'ECDH',namedCurve:'P-256'},false,[])},as.privateKey,256));
+  const ikm=await hkdf(auth,shared,cat(te.encode('WebPush: info\0'),ua,asPub),32),salt=crypto.getRandomValues(new Uint8Array(16));
+  const cek=await hkdf(salt,ikm,te.encode('Content-Encoding: aes128gcm\0'),16),nonce=await hkdf(salt,ikm,te.encode('Content-Encoding: nonce\0'),12);
+  const ct=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv:nonce},await crypto.subtle.importKey('raw',cek,'AES-GCM',false,['encrypt']),cat(te.encode(JSON.stringify(payload)),new Uint8Array([2]))));
+  const rs=new Uint8Array([0,0,16,0]),body=cat(salt,rs,new Uint8Array([65]),asPub,ct);
+  return fetch(sub.endpoint,{method:'POST',headers:{'Content-Encoding':'aes128gcm','Content-Type':'application/octet-stream',TTL:'86400',Urgency:'normal',Authorization:`vapid t=${jwt}, k=${v.pub}`},body});
+}
+async function fcmPush(env,token,payload){
+  const s=await sa(env);
+  return fetch(`${env.FCM_URL||'https://fcm.googleapis.com'}/v1/projects/${s.project}/messages:send`,{method:'POST',headers:{Authorization:'Bearer '+await gToken(env),'Content-Type':'application/json'},
+    body:JSON.stringify({message:{token,notification:{title:payload.title,body:payload.body},data:{url:payload.url||'',tag:payload.tag||''},android:{priority:'high',notification:{channel_id:'ghiras_main',tag:payload.tag||undefined}}}})});
+}
+const subId=async ep=>(await sha('sub|'+ep)).slice(0,40);
+// نوع الحدث ← من يُبلَّغ، ونص الإشعار (بلا بيانات شخصية: يمر عبر خوادم الدفع)
+const EV={
+  aid:{from:WRITERS,to:e=>({oid:e.oid}),msg:()=>({title:'وصلتك مساعدة جديدة',body:'افتح التطبيق لرؤية التفاصيل',url:'#/dashboard',tag:'aid'})},
+  sp:{from:WRITERS,to:e=>({oid:e.oid}),msg:e=>({title:'تم تسجيل استلام الكفالة',body:/^\d{4}-\d{2}$/.test(e.m||'')?`كفالة ${MON[+e.m.slice(5)-1]} ${e.m.slice(0,4)}`:'افتح التطبيق للتفاصيل',url:'#/dashboard',tag:'sp-'+(e.m||'')})},
+  cr:{from:['orphan'],to:()=>({roles:['admin','officer']}),msg:()=>({title:'طلب تعديل جديد',body:'أرسل أحد الأيتام طلب تعديل لملفه',url:'#/requests',tag:'cr'})},
+  reg:{from:[],to:()=>({roles:['admin','officer']}),msg:()=>({title:'طلب تسجيل جديد',body:'وصل طلب تسجيل أسرة جديدة',url:'#/registration',tag:'reg'})}
+};
+async function subsFor(env,org,t){
+  const f=t.oid?{fieldFilter:{field:{fieldPath:'oid'},op:'EQUAL',value:{stringValue:t.oid}}}:{fieldFilter:{field:{fieldPath:'role'},op:'IN',value:{arrayValue:{values:t.roles.map(r=>({stringValue:r}))}}}};
+  const r=await fs(env,`/orgs/${encodeURIComponent(org)}:runQuery`,{method:'POST',body:{structuredQuery:{from:[{collectionId:'pushSubs'}],where:f,limit:500}}})||[];
+  return r.filter(x=>x.document).map(x=>{const F=x.document.fields||{};let sub=null;try{sub=JSON.parse(F.sub?.stringValue||'null')}catch{}return{name:x.document.name,uid:F.uid?.stringValue,kind:F.kind?.stringValue,sub,types:(F.types?.stringValue||'').split(','),oid:F.oid?.stringValue||''}});
+}
+async function deliver(env,org,type,e,exceptUid=''){
+  const d=EV[type],t=d.to(e);if(t.oid!==undefined&&!/^[\w-]{8,64}$/.test(String(t.oid)))return 0;
+  const subs=(await subsFor(env,org,t)).filter(x=>x.uid!==exceptUid&&(!x.types[0]||x.types.includes(type))),msg=d.msg(e),dead=[];let n=0;
+  await Promise.all(subs.map(async x=>{try{const r=x.kind==='fcm'?await fcmPush(env,x.sub?.token,msg):await webPush(env,org,x.sub,msg);if(r.status===404||r.status===410)dead.push(x.name);else if(r.ok)n++}catch{}}));
+  if(dead.length)await fs(env,':commit',{method:'POST',soft:true,body:{writes:dead.map(name=>({delete:name}))}});
+  return n;
+}
+Object.assign(H,{
+  async '/v1/push/key'(env,org){return{key:(await vapid(env,org)).pub}},
+  // تسجيل جهاز: web (اشتراك المتصفح) أو fcm (رمز تطبيق الأندرويد)؛ المعرّف من بصمة العنوان فلا تكرار
+  async '/v1/push/sub'(env,org,body){
+    const p=await readSession(env,org,body.session);if(p.must)throw new HttpError(403,'FORBIDDEN');
+    const kind=body.kind==='fcm'?'fcm':'web',x=body.sub||{};let sub,key;
+    if(kind==='web'){if(!/^https:\/\/[\w.-]+(:\d+)?\//.test(String(x.endpoint||''))&&!(env.ALLOW_LOCAL_PUSH&&/^http:\/\/127\.0\.0\.1:\d+\//.test(String(x.endpoint||''))))throw new HttpError(400,'BAD_INPUT');
+      if(!/^[\w-]{80,100}$/.test(String(x.keys?.p256dh||''))||!/^[\w-]{16,32}$/.test(String(x.keys?.auth||'')))throw new HttpError(400,'BAD_INPUT');sub={endpoint:String(x.endpoint).slice(0,800),keys:{p256dh:x.keys.p256dh,auth:x.keys.auth}};key=sub.endpoint}
+    else{if(!/^[\w:.-]{20,400}$/.test(String(x.token||'')))throw new HttpError(400,'BAD_INPUT');sub={token:x.token};key='fcm|'+x.token}
+    const types=(Array.isArray(body.types)?body.types:[]).filter(t=>EV[t]).join(','),id=await subId(key),s=await sa(env);
+    const oid=p.role==='orphan'?(p.oid??(await credsOf(env,org,p.uid))?.orphanId??''):'';
+    await commit(env,[{update:{name:N(s,org,'pushSubs',id),fields:{uid:{stringValue:p.uid},role:{stringValue:p.role},oid:{stringValue:oid},kind:{stringValue:kind},sub:{stringValue:JSON.stringify(sub)},types:{stringValue:types},at:{integerValue:String(Date.now())}}}}]);
+    return{ok:true,id};
+  },
+  async '/v1/push/unsub'(env,org,body){
+    const p=await readSession(env,org,body.session),id=String(body.id||'');if(!/^[0-9a-f]{40}$/.test(id))throw new HttpError(400,'BAD_INPUT');
+    const d=await fs(env,P(org,'pushSubs',id));if(d&&d.fields?.uid?.stringValue!==p.uid&&p.role!=='admin')throw new HttpError(403,'FORBIDDEN');
+    if(d){const s=await sa(env);await commit(env,[{delete:N(s,org,'pushSubs',id)}])}return{ok:true};
+  },
+  // الأجهزة ترسل أحداثاً موجزة بعد نجاح رفعها؛ الخادم يتحقق أن الدور يملك إصدار الحدث ثم يوزّع
+  async '/v1/notify'(env,org,body){
+    const p=await readSession(env,org,body.session);if(p.must)throw new HttpError(403,'FORBIDDEN');
+    const evs=(Array.isArray(body.events)?body.events:[]).slice(0,50);let sent=0;const seen=new Set();
+    for(const e of evs){
+      const d=EV[e?.t];if(!d||!d.from.includes(p.role))continue;
+      if(p.role==='orphan'){const own=p.oid??(await credsOf(env,org,p.uid))?.orphanId;if(!own||e.oid!==own)continue}
+      const k=`${e.t}|${e.oid||''}|${e.m||''}`;if(seen.has(k))continue;seen.add(k);
+      sent+=await deliver(env,org,e.t,{oid:String(e.oid||''),m:String(e.m||'').slice(0,7)},p.uid);
+    }
+    return{ok:true,sent};
+  }
+});
 const HITS=new Map();
 function throttle(ip,path){
-  if(!/login|salt|bootstrap|reg\//.test(path))return;const k=ip+'|'+path,now=Date.now(),e=HITS.get(k)||{n:0,t:now};
+  if(!/login|salt|bootstrap|reg\/|push\/key/.test(path))return;const k=ip+'|'+path,now=Date.now(),e=HITS.get(k)||{n:0,t:now};
   if(now-e.t>60e3){e.n=0;e.t=now}e.n++;HITS.set(k,e);if(HITS.size>5000)HITS.clear();
   if(e.n>30)throw new HttpError(429,'RATE');
 }
