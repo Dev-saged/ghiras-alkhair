@@ -77,6 +77,7 @@ class MainActivity : FragmentActivity() {
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() { if (web.canGoBack()) web.goBack() else moveTaskToBack(true) }
         })
+        if (webOutdated()) { root.addView(buildOutdated(), FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT)); loaded = true; return }
         if (s != null) web.restoreState(s) else web.loadUrl(Config.SITE + hashOf(intent))
         render()
     }
@@ -167,6 +168,22 @@ class MainActivity : FragmentActivity() {
             addView(TextView(context).apply { text = Config.NAME; textSize = 24f; typeface = font; setTextColor(ink); gravity = Gravity.CENTER; setPadding(0, 40, 0, 8) })
             addView(TextView(context).apply { text = "البيانات محمية على هذا الجهاز"; textSize = 15f; typeface = font; setTextColor(ink and 0xB3FFFFFF.toInt()); gravity = Gravity.CENTER; setPadding(0, 0, 0, 48) })
             addView(Button(context).apply { text = "فتح"; textSize = 17f; typeface = font; setOnClickListener { prompt() } }, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+        }
+    }
+
+    // ── محرك العرض القديم: الموقع يحتاج WebView حديثاً؛ نوجّه المستخدم لتحديثه بدل صفحة بيضاء ──
+    private fun webOutdated() = runCatching { (WebViewCompat.getCurrentWebViewPackage(this)?.versionName ?: "999").substringBefore('.').toInt() < Config.MIN_WEBVIEW }.getOrDefault(false)
+    private fun buildOutdated(): View {
+        val font = runCatching { ResourcesCompat.getFont(this, R.font.readex_medium) }.getOrNull() ?: Typeface.DEFAULT
+        val ink = if (isDark()) 0xFFF0F5EB.toInt() else 0xFF1C2B22.toInt()
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setBackgroundColor(bg()); isClickable = true; setPadding(64, 64, 64, 64)
+            addView(ImageView(context).apply { setImageResource(R.drawable.ic_launcher_fg); setBackgroundResource(R.drawable.ic_launcher_bg); clipToOutline = true }, LinearLayout.LayoutParams(220, 220))
+            addView(TextView(context).apply { text = "يلزم تحديث محرك العرض"; textSize = 22f; typeface = font; setTextColor(ink); gravity = Gravity.CENTER; setPadding(0, 40, 0, 12) })
+            addView(TextView(context).apply { text = "حدّث «Android System WebView» من متجر Play ثم افتح التطبيق من جديد"; textSize = 15f; typeface = font; setTextColor(ink and 0xB3FFFFFF.toInt()); gravity = Gravity.CENTER; setPadding(0, 0, 0, 48) })
+            addView(Button(context).apply { text = "تحديث الآن"; textSize = 17f; typeface = font; setOnClickListener {
+                runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=com.google.android.webview"))) }.onFailure { runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=com.google.android.webview"))) } }
+            } }, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
         }
     }
 

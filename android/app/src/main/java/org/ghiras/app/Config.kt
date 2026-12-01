@@ -11,7 +11,7 @@ object Config {
     val FCM_APP_ID: String = BuildConfig.FCM_APP_ID
     val FCM_SENDER_ID: String = BuildConfig.FCM_SENDER_ID
     // القفل بعد العودة من الخلفية
-    const val LOCK_GRACE_MS = 5 * 60_000L
+    const val MIN_WEBVIEW = 100; const val LOCK_GRACE_MS = 5 * 60_000L
     const val BG_LIGHT = 0xFFF4F9EE.toInt()
     const val BG_DARK = 0xFF07190F.toInt()
     const val PINE = 0xFF1F3A2C.toInt()
