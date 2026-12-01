@@ -1168,7 +1168,7 @@ details.adv[open] summary{margin-block-end:8px}
 <script>
 'use strict';
 /* ══════════ ١ الثوابت ══════════ */
-const APP_VERSION='2.0.0';
+const APP_VERSION='2.1.0';
 // إعداد السحابة الثابت: يتصل كل جهاز تلقائياً
 const CLOUD_PRESET=Object.freeze({project:'ghiras-alkhair',apiKey:'AIzaSyCmVmQHkelH4t6-STrbBr9CXOb14xuEg8c',worker:'https://ghiras-worker.dev-mr07.workers.dev',org:'ghras'});
 const LITE=document.documentElement.dataset.lite==='1';
@@ -1223,7 +1223,22 @@ const net={
     finally{timer&&clearTimeout(timer)}
   }
 };
+// جسر تطبيق أندرويد: لا يوجد إلا داخل التطبيق الأصلي، والتطبيق يقصره على أصل الموقع
+const Native=(()=>{
+  const ch=globalThis.GhirasNative,ok=!!ch&&typeof ch.postMessage==='function',wait=new Map();let seq=0,info=null;
+  if(ok)ch.addEventListener('message',e=>{let m;try{m=JSON.parse(e.data)}catch{return}const w=wait.get(m?.id);if(!w)return;wait.delete(m.id);clearTimeout(w.t);m.error?w.no(new Error(String(m.error).slice(0,200))):w.yes(m)});
+  const call=(t,o={},ms=30000)=>ok?new Promise((yes,no)=>{const id=++seq;wait.set(id,{yes,no,t:setTimeout(()=>{wait.delete(id);no(new Error('لم يستجب التطبيق'))},ms)});ch.postMessage(JSON.stringify({...o,t,id}))}):Promise.reject(new Error('غير متاح'));
+  const b64=u=>{let s='';for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode.apply(null,u.subarray(i,i+32768));return btoa(s)};
+  async function send(t,blob,name,mime){
+    const fid=crypto.randomUUID(),u=new Uint8Array(await blob.arrayBuffer()),N=393216,of=Math.max(1,Math.ceil(u.length/N));
+    for(let i=0;i<of;i++)await call('chunk',{fid,i,of,b64:b64(u.subarray(i*N,(i+1)*N))});
+    return call(t,{fid,name:String(name||'ملف'),mime:mime||blob.type||'application/octet-stream'},120000);
+  }
+  const hello=ok?call('hello',{},8000).then(r=>info=r,()=>null):Promise.resolve(null);
+  return{ok,call,send,hello,get info(){return info}};
+})();
 const download=(name,text,type='application/octet-stream')=>{
+  if(Native.ok){Native.send('save',text instanceof Blob?text:new Blob([text],{type}),name,type).catch(e=>toast(e.message,'error'));return true}
   try{const url=URL.createObjectURL(new Blob([text],{type}));const a=Object.assign(document.createElement('a'),{href:url,download:name,rel:'noopener'});document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),4000);return true}
   catch{return false}
 };
@@ -1269,7 +1284,7 @@ const ui={
   stats:signal({orphans:0,sponsorships:0,monthILS:0,followups:0})
 };
 effect(()=>storage.set(APP.keys.prefs,prefs()));
-effect(()=>{const s=scheme();root.dataset.scheme=s;const m=$('#meta-theme');if(m)m.content=s==='dark'?'#07190f':'#f4f9ee'});
+effect(()=>{const s=scheme();root.dataset.scheme=s;const m=$('#meta-theme');if(m)m.content=s==='dark'?'#07190f':'#f4f9ee';if(Native.ok)Native.call('theme',{dark:s==='dark'}).catch(()=>{})});
 effect(()=>{root.dataset.motion=reducedMotion()?'reduce':'full'});
 effect(()=>{
   const on=ui.online();
@@ -1663,12 +1678,13 @@ function checkUpdate({silent=true}={}){
   if(updInFlight)return updInFlight;
   updInFlight=(async()=>{
     ui.updateState.set('checking');
+    const nat=await Native.hello;
     const res=await net.json(rawUrl('version.json')+'?t='+Date.now(),{timeout:7000});
     const now=Date.now();ui.lastCheck.set(now);storage.set(APP.keys.lastCheck,now);
     if(!res.ok){ui.updateState.set(ui.online.peek()?'error':'offline');if(!silent)toast(ui.online.peek()?'تعذّر الوصول لملف الإصدار':'لا يوجد اتصال بالإنترنت','warn');return}
-    const info=parseVersionPayload(res.data);
+    const info=parseVersionPayload(nat?{...res.data?.android,notes:res.data?.notes,date:res.data?.date}:res.data);
     if(!info){ui.updateState.set('error');if(!silent)toast('ملف الإصدار غير صالح','error');return}
-    if(semverCmp(info.version,APP.version)>0){ui.update.set(info);ui.updateState.set('available');if(!silent)toast(`إصدار جديد متاح: v${info.version}`,'ok')}
+    if(semverCmp(info.version,nat?nat.v:APP.version)>0){ui.update.set(info);ui.updateState.set('available');if(!silent)toast(`إصدار جديد متاح: v${info.version}`,'ok')}
     else{ui.update.set(null);ui.updateState.set('latest');if(!silent)toast('أنت على أحدث إصدار','ok')}
   })().finally(()=>{updInFlight=null});
   return updInFlight;
@@ -3214,7 +3230,7 @@ function pushCard(){
     <div class="set-row"><span class="r-ic">${icon('bell')}</span><div class="r-t"><b data-pu="st">—</b><small data-pu="sub">تصلك على هذا الجهاز حتى والتطبيق مغلق</small></div></div>
     <div class="set-stack"><div class="checks">${types.map(([k,l])=>html`<label class="check"><input type="checkbox" data-pt="${k}"><span>${l}</span></label>`)}</div>
     <div class="btn-row"><button type="button" class="btn btn-primary btn-sm" data-pu="on">${icon('bell','sm')}<span>تفعيل الإشعارات</span></button><button type="button" class="btn btn-line btn-sm" data-pu="off">${icon('x','sm')}<span>إيقاف</span></button></div></div></div></section>`).firstElementChild;
-  const paint=()=>{const i=Cloud.pushInfo(),sup=Cloud.pushSupported(),perm=sup?Notification.permission:'';
+  const paint=()=>{const i=Cloud.pushInfo(),sup=Cloud.pushSupported(),perm=sup&&!Native.info?.push&&typeof Notification==='function'?Notification.permission:'';
     $('[data-pu=st]',el).textContent=!sup?'هذا المتصفح لا يدعم الإشعارات':perm==='denied'?'الإشعارات محظورة من إعدادات المتصفح':i?'الإشعارات مفعّلة على هذا الجهاز':'الإشعارات متوقفة';
     $$('[data-pt]',el).forEach(c=>{c.checked=i?i.types.includes(c.dataset.pt):true;c.disabled=!sup});
     $('[data-pu=on]',el).querySelector('span').textContent=i?'حفظ الاختيار':'تفعيل الإشعارات';$('[data-pu=on]',el).disabled=!sup;$('[data-pu=off]',el).hidden=!i};
@@ -3222,6 +3238,15 @@ function pushCard(){
     try{if(k==='on'){if(!Cloud.linked)throw new DataError('اتصل بالسحابة أولاً حتى تصلك الإشعارات');const t=$$('[data-pt]',el).filter(c=>c.checked).map(c=>c.dataset.pt);if(!t.length)throw new DataError('اختر نوعاً واحداً على الأقل');const b=e.target.closest('button');b.disabled=true;try{await Cloud.pushEnable(t)}finally{b.disabled=false}toast('فُعّلت الإشعارات على هذا الجهاز','ok')}
       else{await Cloud.pushDisable();toast('أُوقفت الإشعارات على هذا الجهاز','ok')}}catch(err){toast(err.message,'error')}paint()});
   paint();return el;
+}
+// قفل التطبيق (داخل تطبيق أندرويد فقط): بصمة أو قفل الجهاز بعد غياب 5 دقائق، ومعطّل افتراضياً
+function lockCard(){
+  const el=toFrag(html`<section class="set-group rise" style="--i:2" hidden><h4>قفل التطبيق</h4><div class="list">
+    <div class="set-row"><span class="r-ic">${icon('lock')}</span><div class="r-t"><b>اطلب البصمة عند العودة</b><small>بعد غياب 5 دقائق أو أكثر؛ لا يطلبها عند الدخول أو تدوير الشاشة</small></div><button type="button" class="switch" role="switch" aria-checked="false" data-lk aria-label="قفل التطبيق"></button></div></div></section>`).firstElementChild;
+  const sw=$('[data-lk]',el),set=on=>sw.setAttribute('aria-checked',String(!!on));
+  Native.hello.then(i=>{if(!i?.lock)return;set(i.lockOn);el.hidden=false});
+  sw.addEventListener('click',async()=>{const on=sw.getAttribute('aria-checked')!=='true';sw.disabled=true;try{const r=await Native.call('lock',{on});set(r.lockOn);if(Native.info)Native.info.lockOn=r.lockOn;toast(on?'سيُطلب القفل عند العودة بعد غياب':'أُوقف قفل التطبيق','ok')}catch(e){toast(e.message,'error')}finally{sw.disabled=false}});
+  return el;
 }
 function portalView(){
   const s=repo.session.peek(),oid=s?.user.orphanId;let tk=0,data=null,draft={},busy=false;
@@ -4810,8 +4835,9 @@ async function cardData(id,{sensitive=false,cache={}}={}){
   return{o,v,media,portrait,atts,vc:await vcode(['card',o.id,o.code,o._hlc||''])};
 }
 async function docOut(mode,pages,{wMm,hMm,name,title}){
-  if(mode==='print')return printPages(pages,wMm,hMm);
+  if(mode==='print'&&!Native.ok)return printPages(pages,wMm,hMm);
   const blob=await Pdf.fromCanvases(pages,{title,wMm,hMm});
+  if(Native.ok&&mode!=='download'){await Native.send(mode==='print'?'print':'share',blob,name,'application/pdf');return}
   if(mode==='share'){const f=new File([blob],name,{type:'application/pdf'});if(navigator.canShare?.({files:[f]})){await navigator.share({files:[f],title});return}}
   if(!download(name,blob,'application/pdf'))throw new DataError('تعذّر تنزيل الملف');
   toast('تم تجهيز ملف PDF','ok');
@@ -6278,9 +6304,11 @@ const Cloud=(()=>{
   function notify(ev){if(!ev.length||!tok||wmust)return;W('/v1/notify',{session:wses,events:ev.slice(0,50)}).catch(()=>{})}
   const PUSH_KEY='ghiras.push';
   const pushInfo=()=>{try{return JSON.parse(localStorage.getItem(PUSH_KEY)||'null')}catch{return null}};
-  const pushSupported=()=>'serviceWorker' in navigator&&'PushManager' in window&&typeof Notification==='function';
+  const pushNative=()=>!!Native.info?.push;
+  const pushSupported=()=>pushNative()||'serviceWorker' in navigator&&'PushManager' in window&&typeof Notification==='function';
   async function pushEnable(types){
     if(!tok)throw new CloudError('UNAUTHENTICATED',401);
+    if(pushNative()){const{token}=await Native.call('push',{},60000);const r=await W('/v1/push/sub',{session:wses,kind:'fcm',sub:{token},types});try{localStorage.setItem(PUSH_KEY,JSON.stringify({id:r.id,types,fcm:1}))}catch{}return r.id}
     if(!pushSupported())throw new DataError('هذا المتصفح لا يدعم الإشعارات؛ استخدم Chrome أو ثبّت التطبيق على الشاشة الرئيسية');
     if(await Notification.requestPermission()!=='granted')throw new DataError('لم يُسمح بالإشعارات؛ فعّلها من إعدادات المتصفح لهذا الموقع');
     const reg=await navigator.serviceWorker.ready,{key}=await W('/v1/push/key',{}),opts={userVisibleOnly:true,applicationServerKey:b64u.dec(key)};
@@ -6292,7 +6320,7 @@ const Cloud=(()=>{
   }
   async function pushDisable(){
     const i=pushInfo();
-    try{const sub=await (await navigator.serviceWorker.ready).pushManager.getSubscription();await sub?.unsubscribe()}catch{}
+    if(!i?.fcm)try{const sub=await (await navigator.serviceWorker.ready).pushManager.getSubscription();await sub?.unsubscribe()}catch{}
     if(i?.id&&tok)await W('/v1/push/unsub',{session:wses,id:i.id}).catch(()=>{});
     try{localStorage.removeItem(PUSH_KEY)}catch{}
   }
@@ -6804,7 +6832,7 @@ Object.assign(ACTIONS,{
       <div class="set-row"><span class="r-ic">${icon('globe')}</span><div class="r-t"><b data-cl="st">—</b><small data-cl="sub">—</small></div><button type="button" class="btn btn-line btn-sm" data-cl-do="sync">${icon('refresh','sm')}<span>مزامنة</span></button></div>
       <div class="set-stack" data-cl="box"><div class="btn-row" data-cl="acts"></div></div></div></section>`).firstElementChild;
     el.children[1].after(sec);
-    {const pc=pushCard();if(pc)sec.after(pc)}
+    {const pc=pushCard();if(pc)sec.after(pc);if(Native.ok)(pc||sec).after(lockCard())}
     const B=(k,ic,l,cls='btn-line')=>html`<button type="button" class="btn ${cls} btn-sm" data-cl-do="${k}">${icon(ic,'sm')}<span>${l}</span></button>`;
     effect(()=>{
       const s=Cloud.state(),on=Cloud.linked;
@@ -7111,6 +7139,7 @@ async function ensureRegKey(){
   return k;
 }
 async function shareText(text,title){
+  if(Native.ok){try{await Native.call('shareText',{text,title});return}catch{}}
   try{if(navigator.share){await navigator.share({title,text});return}}catch(e){if(e?.name==='AbortError')return}
   try{await navigator.clipboard.writeText(text);toast('نُسخ النص للمشاركة','ok')}catch{toast('تعذّر النسخ؛ حدّد النص يدوياً','warn')}
 }

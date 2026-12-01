@@ -4,7 +4,7 @@ Keep under 5KB. No code. Update by 2 lines after every change.
 
 ## Files
 - `index.html` — كل التطبيق (~7350 سطر، CSS+JS مضمّن): PWA كفالة أيتام، RTL، IndexedDB، مزامنة Firestore REST.
-- `android/` تطبيق أندرويد أصلي (Kotlin + Compose): `Config.kt` الإعداد الوحيد، `core/` تشفير وتطبيع وHLC مطابقة للويب، `data/Cloud.kt` محرك المزامنة (pulse ← minClient ← رفع ← سحب)، `Store` SQLite، `SecureStore` Keystore، `ui/` الشاشات، `push/` FCM. الاختبارات: `ContractTest` و`InteropTest` (مع `backend/tests/android.e2e.mjs`) و`ScreenshotTest`. CI: `.github/workflows/android.yml` يبني APK ويرفعه لـReleases.
+- `android/` صَدَفة أندرويد (Kotlin، WebView) تعرض الموقع الحي نفسه، ونسخة مدمجة `assets/web` (تُنسخ وقت البناء) عند انقطاع الشبكة: `MainActivity` (جسر `GhirasNative` مقصور على أصل الموقع: حفظ/مشاركة/طباعة/صور/FCM/قفل/لون الشريط)، `Lock.kt` سياسة القفل على مستوى التطبيق، `Files.kt`، `Shell.kt`، `push/`، `core/`+`ContractTest`. اختبارات `ShellTest` (قفل، تجميع ملفات، Robolectric). CI `android.yml`.
 - `contract/` عقد البيانات: `schema.json` + `vectors.json` (174 متجهاً) يولّدهما `gen.mjs` ويتحقق منهما `verify-web.mjs`؛ الأندرويد يقرأ نفس المتجهات.
 - `backend/tests/` اختبارات القواعد (`rules.test.mjs`) ومزامنة جهازين حقيقية (`sync.e2e.mjs` عبر `stack.mjs`: الـWorker الحقيقي + محاكيا Firestore وAuth) · CI في `.github/workflows/contract.yml`.
 - `backend/` نسخة مرجعية من قواعد Firestore وWorker المنشورَين (تُنشر يدوياً) · `sw.js` service worker · `version.json` إشعار التحديث · `.claude/skills/*` مراجع · `.claude/session-handoff.md` حالة آخر جلسة.
@@ -46,6 +46,8 @@ JS(~1124-7350): ثوابت1126·أدوات1152·إشارات1188·حالة1209·
 
 - v2.0.0 الإشعارات: الـWorker `EV` (aid/sp لليتيم، cr/reg للمدير ومسؤول الحالات)، `webPush` (RFC 8291 + VAPID مولّد في `server/vapid`)، `fcmPush`، `pushSubs` (قواعد مغلقة)، تنظيف 404/410؛ العميل `evq/evAdd/notify` في `push()` بعد نجاح الرفع (لا في uploadAll)، `pushEnable/pushDisable`، `pushCard()` في الإعدادات وبوابة اليتيم، `sw.js` يعرض الإشعار ويفتح الرابط.
 
+- v2.1.0 تطبيق = الموقع: الويب `Native` (قبل `download`) يحوّل التنزيل/PDF/المشاركة/الإشعارات (FCM `kind:fcm`) للتطبيق، `lockCard()` في الإعدادات، `checkUpdate` يقارن `android.version` بنسخة الصدفة. أُزيلت شاشات Compose ومحرك المزامنة الأصلي.
+
 ## Solved bugs (never reintroduce)
 - v1.3.1 صور: `compressImage` يقرأ الملف فوراً ويكشف الصيغة من البايتات (`sniffImage`) ولا يثق بـfile.type؛ HEIC (v1.3.4) بلا ملفات إضافية: `Lib.ensure('heic')` (jsdelivr+SHA، كاش libs) ثم `patchHeic` يزيل new Function فيعمل في iframe srcdoc تحت CSP الصارمة (لا تُخفَّف). `imgSource` مشترك لـcompressImage/regCompress/صورة الموظف/الختم؛ `keepRawImage` يحفظ الأصل بدل الرفض (≤6MB، التسجيل ≤820KB) وIMG_NA معاينة بديلة. SW: طلبات iframe لا تُخزَّن كصفحة التطبيق.
 - v1.3.1 تدقيق: كان `audit` محلياً بلا مزامنة. الآن `Cloud.pushAudit`/`cloudApplyAudit` (مجموعة `audit`؛ القاعدة في backend/firestore.rules؛ صف معيب لا يحجب). صفوف sync/seed/backup محلية (تجنّب حلقة).
@@ -53,6 +55,8 @@ JS(~1124-7350): ثوابت1126·أدوات1152·إشارات1188·حالة1209·
 - v1.7.0 بوابة الحد الأدنى: الرفع يسبق السحب، لذا يُقرأ pulse (والحد الأدنى) قبل الرفع وإلا يكتب الجهاز القديم دورة كاملة قبل أن يعلم.
 
 - v1.8.0 وثائق R2 تُكتب بـ`n:-1` لأن النسخ القديمة كانت ستقبل n=0 وتحفظ صورة فارغة. وفي الاستدعاء الاختياري `f?.(x)` لا تُقيَّم الوسائط إن كانت f فارغة؛ لا تضع `++` داخلها.
+
+- v2.1.0 قفل أندرويد كان مربوطاً بإنشاء الشاشة فيقفل بعد الدخول وعند التدوير والإلغاء يُخرج من التطبيق: القفل الآن في `App` (معطّل افتراضياً، بعد غياب ≥5د فقط، `configChanges`، الطلب في onResume، الإلغاء يبقي شاشة القفل).
 
 ## Open issues
 - تعميم schema (مراحل): ✅١ أيتام+مصروفات ✅٢ نسخ احتياطي+كفالات(شهر) ✅٣ تفصيل المتبرعين+سجل المساعدات ✅٤ تفصيل الموظفين/المشاريع+المتابعات ✅٥ حسابات(مستخدمون)+كفالات(دفعي؛ FX وسجل التدقيق يدويان). ✅٦ أيتام(تفصيل) ✅٧ التقارير(emptyC؛ R_ مخطط أصلاً)
