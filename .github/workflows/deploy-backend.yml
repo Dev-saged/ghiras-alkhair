@@ -1,0 +1,40 @@
+name: deploy-backend
+on:
+  push:
+    branches: [main]
+    paths: ['backend/ghiras-worker.js','backend/firestore.rules','backend/wrangler.toml','.github/workflows/deploy-backend.yml']
+  workflow_dispatch:
+# الأسرار المطلوبة مرة واحدة: CLOUDFLARE_API_TOKEN · CLOUDFLARE_ACCOUNT_ID · FIREBASE_SA
+jobs:
+  rules:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: 22}
+      - name: deploy Firestore rules
+        env: {FIREBASE_SA: '${{ secrets.FIREBASE_SA }}'}
+        run: |
+          if [ -z "$FIREBASE_SA" ]; then echo "::warning::FIREBASE_SA secret missing; rules not deployed"; exit 0; fi
+          echo "$FIREBASE_SA" > $RUNNER_TEMP/sa.json
+          export GOOGLE_APPLICATION_CREDENTIALS=$RUNNER_TEMP/sa.json
+          cd backend && npx -y firebase-tools@13.29.1 deploy --only firestore:rules --project ghiras-alkhair --non-interactive
+      - name: enable FCM API
+        continue-on-error: true
+        env: {FIREBASE_SA: '${{ secrets.FIREBASE_SA }}'}
+        run: |
+          [ -z "$FIREBASE_SA" ] && exit 0
+          echo "$FIREBASE_SA" > $RUNNER_TEMP/sa.json
+          gcloud auth activate-service-account --key-file=$RUNNER_TEMP/sa.json && gcloud services enable fcm.googleapis.com firebase.googleapis.com --project ghiras-alkhair
+  worker:
+    needs: rules
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: deploy Worker (+ R2 binding MEDIA)
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then echo "::warning::CLOUDFLARE_API_TOKEN secret missing; Worker not deployed"; exit 0; fi
+          cd backend && npx -y wrangler@3.99.0 deploy

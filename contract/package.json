@@ -1,0 +1,1 @@
+{"name":"ghiras-contract","private":true,"type":"module","scripts":{"gen":"node gen.mjs","verify":"node verify-web.mjs"},"devDependencies":{"playwright":"1.49.1"}}

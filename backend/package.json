@@ -1,0 +1,15 @@
+{
+ "name": "ghiras-backend-tests",
+ "private": true,
+ "type": "module",
+ "scripts": {
+  "test:rules": "firebase emulators:exec --project demo-ghiras --only firestore \"node tests/rules.test.mjs\"",
+  "test:e2e": "firebase emulators:exec --project demo-ghiras --only firestore,auth \"node tests/sync.e2e.mjs && node tests/media.e2e.mjs && node tests/push.e2e.mjs\""
+ },
+ "devDependencies": {
+  "firebase-tools": "13.29.1",
+  "@firebase/rules-unit-testing": "3.0.4",
+  "firebase": "10.14.1",
+  "playwright": "1.49.1"
+ }
+}

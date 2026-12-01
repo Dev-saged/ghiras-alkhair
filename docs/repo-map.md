@@ -4,6 +4,9 @@ Keep under 5KB. No code. Update by 2 lines after every change.
 
 ## Files
 - `index.html` — كل التطبيق (~7350 سطر، CSS+JS مضمّن): PWA كفالة أيتام، RTL، IndexedDB، مزامنة Firestore REST.
+- `android/` تطبيق أندرويد أصلي (Kotlin + Compose): `Config.kt` الإعداد الوحيد، `core/` تشفير وتطبيع وHLC مطابقة للويب، `data/Cloud.kt` محرك المزامنة (pulse ← minClient ← رفع ← سحب)، `Store` SQLite، `SecureStore` Keystore، `ui/` الشاشات، `push/` FCM. الاختبارات: `ContractTest` و`InteropTest` (مع `backend/tests/android.e2e.mjs`) و`ScreenshotTest`. CI: `.github/workflows/android.yml` يبني APK ويرفعه لـReleases.
+- `contract/` عقد البيانات: `schema.json` + `vectors.json` (174 متجهاً) يولّدهما `gen.mjs` ويتحقق منهما `verify-web.mjs`؛ الأندرويد يقرأ نفس المتجهات.
+- `backend/tests/` اختبارات القواعد (`rules.test.mjs`) ومزامنة جهازين حقيقية (`sync.e2e.mjs` عبر `stack.mjs`: الـWorker الحقيقي + محاكيا Firestore وAuth) · CI في `.github/workflows/contract.yml`.
 - `backend/` نسخة مرجعية من قواعد Firestore وWorker المنشورَين (تُنشر يدوياً) · `sw.js` service worker · `version.json` إشعار التحديث · `.claude/skills/*` مراجع · `.claude/session-handoff.md` حالة آخر جلسة.
 
 ## Sections (SECTION markers)
@@ -35,9 +38,21 @@ JS(~1124-7350): ثوابت1126·أدوات1152·إشارات1188·حالة1209·
 
 - v1.6.0 مزامنة (§٣٩): `push(stage)` مرحلتان (بيانات ثم صور عبر `repo.syncPeek(n,pred)`)، الصور بعد السحب وتتوقف إن وصل تغيير (`again`)؛ `POLL_STEPS` من 1.5ث، `arm` يحدّ بـ10ث للنشط (`lastAct`) و30ث للساكن؛ `later()` 0.6ث؛ focus/pageshow يوقظان المزامنة. لا تغيير في Worker/Rules.
 
+- v1.7.0 أساس المنصتين: `verCmp/isOutdated` و`meta/app.min` (يضبطه المدير بزر «إلزام النسخة»؛ `Cloud.setMinClient`)، `appGate` يقرأ pulse قبل الرفع فالجهاز الأقدم يسحب ولا يكتب (حالة `outdated`)؛ صفوف `audit` تحمل `u`=uid التوكن (`tokUid` من استجابة الدخول) والقاعدة تفرض تطابقه.
+
+- v1.8.0 الصور في R2: الـWorker `/v1/media/put|get|del` (ربط `MEDIA`، المفتاح `<org>/<mediaId>`، oid في بيانات الكائن، اليتيم لملفه فقط، الجلسة تحمل oid)؛ العميل `r2Put/r2Get/r2Del` و`mediaWrites` يرفع لـR2 ويكتب mediaIdx بـ`r2:1,n:-1` ويحذف الأجزاء، ويعود للأجزاء إن ردّ الـWorker NO_R2/404؛ `migrateMedia` + زر «نقل الصور إلى R2».
+
+- v1.9.0 مركز القيادة (قسم ٣٨ب، يغلّف VIEWS.dashboard بعد ٣٨): `ROLE_TITLE`، `ACTS` (أول 4 إجراءات يملكها الدور)، `queue()` (كفالات الشهر، متابعات متأخرة/خلال أسبوع، طلبات التعديل والتسجيل، تنبيهات مختارة) و`syncText` لحالة الحفظ؛ تبويبات `ov/an/ac` تنقل عقد ٣٨ (hero/kpis/dx/activity) دون إعادة رسمها، والتبويب محفوظ في localStorage. CSS «مركز القيادة» قبل @media print.
+
+- v2.0.0 الإشعارات: الـWorker `EV` (aid/sp لليتيم، cr/reg للمدير ومسؤول الحالات)، `webPush` (RFC 8291 + VAPID مولّد في `server/vapid`)، `fcmPush`، `pushSubs` (قواعد مغلقة)، تنظيف 404/410؛ العميل `evq/evAdd/notify` في `push()` بعد نجاح الرفع (لا في uploadAll)، `pushEnable/pushDisable`، `pushCard()` في الإعدادات وبوابة اليتيم، `sw.js` يعرض الإشعار ويفتح الرابط.
+
 ## Solved bugs (never reintroduce)
 - v1.3.1 صور: `compressImage` يقرأ الملف فوراً ويكشف الصيغة من البايتات (`sniffImage`) ولا يثق بـfile.type؛ HEIC (v1.3.4) بلا ملفات إضافية: `Lib.ensure('heic')` (jsdelivr+SHA، كاش libs) ثم `patchHeic` يزيل new Function فيعمل في iframe srcdoc تحت CSP الصارمة (لا تُخفَّف). `imgSource` مشترك لـcompressImage/regCompress/صورة الموظف/الختم؛ `keepRawImage` يحفظ الأصل بدل الرفض (≤6MB، التسجيل ≤820KB) وIMG_NA معاينة بديلة. SW: طلبات iframe لا تُخزَّن كصفحة التطبيق.
 - v1.3.1 تدقيق: كان `audit` محلياً بلا مزامنة. الآن `Cloud.pushAudit`/`cloudApplyAudit` (مجموعة `audit`؛ القاعدة في backend/firestore.rules؛ صف معيب لا يحجب). صفوف sync/seed/backup محلية (تجنّب حلقة).
+
+- v1.7.0 بوابة الحد الأدنى: الرفع يسبق السحب، لذا يُقرأ pulse (والحد الأدنى) قبل الرفع وإلا يكتب الجهاز القديم دورة كاملة قبل أن يعلم.
+
+- v1.8.0 وثائق R2 تُكتب بـ`n:-1` لأن النسخ القديمة كانت ستقبل n=0 وتحفظ صورة فارغة. وفي الاستدعاء الاختياري `f?.(x)` لا تُقيَّم الوسائط إن كانت f فارغة؛ لا تضع `++` داخلها.
 
 ## Open issues
 - تعميم schema (مراحل): ✅١ أيتام+مصروفات ✅٢ نسخ احتياطي+كفالات(شهر) ✅٣ تفصيل المتبرعين+سجل المساعدات ✅٤ تفصيل الموظفين/المشاريع+المتابعات ✅٥ حسابات(مستخدمون)+كفالات(دفعي؛ FX وسجل التدقيق يدويان). ✅٦ أيتام(تفصيل) ✅٧ التقارير(emptyC؛ R_ مخطط أصلاً)
