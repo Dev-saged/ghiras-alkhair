@@ -164,7 +164,7 @@ class MainActivity : FragmentActivity() {
         val ink = if (isDark()) 0xFFF0F5EB.toInt() else 0xFF1C2B22.toInt()
         return LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setBackgroundColor(bg()); isClickable = true; setPadding(64, 64, 64, 64); visibility = View.GONE
-            addView(ImageView(context).apply { setImageResource(R.drawable.ic_launcher_fg); setBackgroundResource(R.drawable.ic_launcher_bg); clipToOutline = true }, LinearLayout.LayoutParams(220, 220))
+            addView(ImageView(context).apply { setImageResource(R.drawable.logo_mark) }, LinearLayout.LayoutParams(260, 260))
             addView(TextView(context).apply { text = Config.NAME; textSize = 24f; typeface = font; setTextColor(ink); gravity = Gravity.CENTER; setPadding(0, 40, 0, 8) })
             addView(TextView(context).apply { text = "البيانات محمية على هذا الجهاز"; textSize = 15f; typeface = font; setTextColor(ink and 0xB3FFFFFF.toInt()); gravity = Gravity.CENTER; setPadding(0, 0, 0, 48) })
             addView(Button(context).apply { text = "فتح"; textSize = 17f; typeface = font; setOnClickListener { prompt() } }, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
@@ -178,7 +178,7 @@ class MainActivity : FragmentActivity() {
         val ink = if (isDark()) 0xFFF0F5EB.toInt() else 0xFF1C2B22.toInt()
         return LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setBackgroundColor(bg()); isClickable = true; setPadding(64, 64, 64, 64)
-            addView(ImageView(context).apply { setImageResource(R.drawable.ic_launcher_fg); setBackgroundResource(R.drawable.ic_launcher_bg); clipToOutline = true }, LinearLayout.LayoutParams(220, 220))
+            addView(ImageView(context).apply { setImageResource(R.drawable.logo_mark) }, LinearLayout.LayoutParams(260, 260))
             addView(TextView(context).apply { text = "يلزم تحديث محرك العرض"; textSize = 22f; typeface = font; setTextColor(ink); gravity = Gravity.CENTER; setPadding(0, 40, 0, 12) })
             addView(TextView(context).apply { text = "حدّث «Android System WebView» من متجر Play ثم افتح التطبيق من جديد"; textSize = 15f; typeface = font; setTextColor(ink and 0xB3FFFFFF.toInt()); gravity = Gravity.CENTER; setPadding(0, 0, 0, 48) })
             addView(Button(context).apply { text = "تحديث الآن"; textSize = 17f; typeface = font; setOnClickListener {
