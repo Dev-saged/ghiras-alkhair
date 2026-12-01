@@ -1,0 +1,90 @@
+package org.ghiras.app
+
+import android.app.Application
+import android.graphics.Bitmap
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.test.core.app.ApplicationProvider
+import org.ghiras.app.data.Cloud
+import org.ghiras.app.data.Endpoints
+import org.ghiras.app.data.Secrets
+import org.ghiras.app.data.User
+import org.ghiras.app.ui.AppState
+import org.ghiras.app.ui.GhirasRoot
+import org.json.JSONObject
+import org.junit.Assume.assumeTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.GraphicsMode
+import java.io.File
+import java.time.LocalDate
+
+// لقطات للمقارنة مع الموقع بنفس البيانات التجريبية (SHOTS_DIR=مجلد الإخراج)
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@org.robolectric.annotation.Config(sdk = [34], application = Application::class, qualifiers = "w412dp-h915dp-xxhdpi")
+class ScreenshotTest {
+    @get:Rule val rule = createAndroidComposeRule<androidx.activity.ComponentActivity>()
+    private val dir get() = System.getenv("SHOTS_DIR").orEmpty()
+    private fun shot(name: String) {
+        val v = rule.activity.window.decorView.rootView; val b = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888)
+        rule.runOnUiThread { v.draw(android.graphics.Canvas(b)) }
+        File(dir).mkdirs(); File(dir, "$name.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+    private val mem = object : Secrets { val m = HashMap<String, String>(); override fun put(name: String, value: String?) { if (value == null) m.remove(name) else m[name] = value }; override fun get(name: String) = m[name]; override fun clear() = m.clear() }
+    private fun j(vararg kv: Pair<String, Any>) = JSONObject().apply { kv.forEach { (k, v) -> put(k, v) }; put("_hlc", "1") }
+
+    // نفس بيانات SEED في لقطات الموقع (8 أيتام، 5 كفالات الشهر الماضي و3 هذا الشهر)
+    private fun seeded(): Cloud {
+        val c = Cloud(ApplicationProvider.getApplicationContext(), Endpoints(worker = "http://127.0.0.1:9"), mem)
+        val names = listOf("محمد أحمد", "سارة خالد", "علي سعيد", "ليان محمود", "يوسف عمر", "مريم حسن", "آدم ناصر", "جنى فادي")
+        val m = LocalDate.now().toString().take(7); val pm = LocalDate.now().minusMonths(1).toString().take(7)
+        names.forEachIndexed { i, n -> c.store.put("orphans", j("id" to "o$i", "nameAr" to n, "code" to "${1001 + i}", "region" to "غزة", "status" to "active", "dob" to "2015-0${1 + i % 9}-04", "gender" to if (i % 2 == 1) "female" else "male", "lossType" to "father")) }
+        for (i in 0..4) { c.store.put("orphanDonor", j("id" to "l$i", "orphanId" to "o$i")); c.store.put("sponsorships", j("id" to "p$i", "orphanId" to "o$i", "month" to pm, "status" to "received", "amount" to 100, "currency" to "USD", "netBase" to 360, "rev" to 1)) }
+        for (i in 0..2) c.store.put("sponsorships", j("id" to "c$i", "orphanId" to "o$i", "month" to m, "status" to "received", "amount" to 100, "currency" to "USD", "netBase" to 360, "rev" to 1))
+        c.store.put("followups", j("id" to "f1", "orphanId" to "o1", "due" to LocalDate.now().minusDays(3).toString(), "status" to "open"))
+        c.store.put("audit", j("id" to "a1", "action" to "create", "entity" to "orphans", "title" to "جنى فادي", "userName" to "ساجد", "ts" to System.currentTimeMillis() - 600_000))
+        c.state.value = c.state.value.copy(status = "ok")
+        return c
+    }
+    private val admin = User("u1", "admin", "ساجد", "admin", "")
+
+    private fun render(name: String, wait: String, dark: Boolean = false, setup: (AppState) -> Unit = {}) {
+        assumeTrue(dir.isNotEmpty()); val c = seeded()
+        val st = AppState(c, dark) {}; setup(st)
+        rule.setContent { GhirasRoot(st) }
+        rule.waitUntil(10000) { rule.onAllNodesWithText(wait, substring = true).fetchSemanticsNodes().isNotEmpty() }
+        rule.mainClock.advanceTimeBy(2500); rule.waitForIdle(); shot(name)
+    }
+    @Test fun gate() = render("n_gate", "تسجيل الدخول")
+    @Test fun gateDark() = render("n_gate_dark", "تسجيل الدخول", true)
+    @Test fun home() = render("n_home", "ينتظر انتباهك") { it.cloud.user.value = admin }
+    @Test fun homeDark() = render("n_home_dark", "ينتظر انتباهك", true) { it.cloud.user.value = admin }
+    @Test fun analytics() = render("n_home_an", "الاستلام الشهري") { it.cloud.user.value = admin; it.cloud.store.kv("cc.tab", "an") }
+    @Test fun activity() = render("n_home_ac", "آخر النشاطات") { it.cloud.user.value = admin; it.cloud.store.kv("cc.tab", "ac") }
+    @Test fun more() = render("n_more", "كل الأقسام") { it.cloud.user.value = admin; it.more = true }
+}
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@org.robolectric.annotation.Config(sdk = [34], application = Application::class, qualifiers = "w412dp-h2600dp-xxhdpi")
+class ScreenshotTallTest {
+    @get:Rule val rule = createAndroidComposeRule<androidx.activity.ComponentActivity>()
+    private fun full(name: String, tab: String, wait: String, dark: Boolean = false) {
+        val dir = System.getenv("SHOTS_DIR").orEmpty(); assumeTrue(dir.isNotEmpty())
+        val f = ScreenshotTest::class.java.getDeclaredMethod("seeded").apply { isAccessible = true }
+        val c = f.invoke(ScreenshotTest()) as Cloud; c.store.kv("cc.tab", tab); val st = AppState(c, dark) {}; c.user.value = User("u1", "admin", "ساجد", "admin", "")
+        rule.setContent { GhirasRoot(st) }
+        rule.waitUntil(10000) { rule.onAllNodesWithText(wait).fetchSemanticsNodes().isNotEmpty() }
+        rule.mainClock.advanceTimeBy(3000); rule.waitForIdle()
+        val v = rule.activity.window.decorView.rootView; val b = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888)
+        rule.runOnUiThread { v.draw(android.graphics.Canvas(b)) }
+        File(dir).mkdirs(); File(dir, "$name.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+    @Test fun ov() = full("n_full_ov", "ov", "لمحة اليوم")
+    @Test fun an() = full("n_full_an", "an", "الاستلام الشهري")
+    @Test fun ac() = full("n_full_ac", "ac", "وصول سريع")
+    @Test fun ovDark() = full("n_full_ov_dark", "ov", "لمحة اليوم", true)
+}

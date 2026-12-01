@@ -48,6 +48,8 @@ JS(~1124-7350): ثوابت1126·أدوات1152·إشارات1188·حالة1209·
 
 - v2.1.0 تطبيق = الموقع: الويب `Native` (قبل `download`) يحوّل التنزيل/PDF/المشاركة/الإشعارات (FCM `kind:fcm`) للتطبيق، `lockCard()` في الإعدادات، `checkUpdate` يقارن `android.version` بنسخة الصدفة. أُزيلت شاشات Compose ومحرك المزامنة الأصلي.
 
+- v3 (فرع feature/v3-native): تطبيق أصلي Compose يطابق الموقع: `ui/Theme.kt` رموز الموقع محوّلة sRGB + سلم الخط المرن + `webShape`، `ui/WebIconData.kt` مولّد من رموز i-* (لا يُعدَّل يدوياً)، `ui/Components.kt`، `ui/Shell.kt` (شريط علوي/سفلي/الأوراق)، `ui/Gate.kt`، `ui/Dashboard.kt`، `ui/Model.kt` (ROUTES/ROLE_CAPS/stats/queue). جرد المطابقة `docs/native-parity.md`. نسخة معاينة `assemblePreview` بمعرّف `.preview`.
+
 ## Solved bugs (never reintroduce)
 - v1.3.1 صور: `compressImage` يقرأ الملف فوراً ويكشف الصيغة من البايتات (`sniffImage`) ولا يثق بـfile.type؛ HEIC (v1.3.4) بلا ملفات إضافية: `Lib.ensure('heic')` (jsdelivr+SHA، كاش libs) ثم `patchHeic` يزيل new Function فيعمل في iframe srcdoc تحت CSP الصارمة (لا تُخفَّف). `imgSource` مشترك لـcompressImage/regCompress/صورة الموظف/الختم؛ `keepRawImage` يحفظ الأصل بدل الرفض (≤6MB، التسجيل ≤820KB) وIMG_NA معاينة بديلة. SW: طلبات iframe لا تُخزَّن كصفحة التطبيق.
 - v1.3.1 تدقيق: كان `audit` محلياً بلا مزامنة. الآن `Cloud.pushAudit`/`cloudApplyAudit` (مجموعة `audit`؛ القاعدة في backend/firestore.rules؛ صف معيب لا يحجب). صفوف sync/seed/backup محلية (تجنّب حلقة).
