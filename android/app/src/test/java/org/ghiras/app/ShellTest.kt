@@ -26,6 +26,14 @@ class LockPolicyTest {
     @Test fun enablingDoesNotLockImmediately() { val p = policy(); p.load(false); p.setEnabled(true); assertFalse(p.locked) }
 }
 
+class ShellDocTest {
+    @Test fun liveNeedsBridge() {
+        val pad = "x".repeat(20_000)
+        assertTrue(Shell.usable("$pad globalThis.GhirasNative".toByteArray()))
+        assertFalse(Shell.usable(pad.toByteArray())); assertFalse(Shell.usable("GhirasNative".toByteArray())); assertFalse(Shell.usable(null))
+    }
+}
+
 class IncomingTest {
     private val dir = NFiles.createTempDirectory("in").toFile()
     private val b64 = { s: String -> Base64.getEncoder().encodeToString(s.toByteArray()) }
