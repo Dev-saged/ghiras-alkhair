@@ -168,19 +168,42 @@ class Cloud(ctx: Context, private val ep: Endpoints = Endpoints(), private val s
     }
 
     // ── الرفع ──
+    // رفع الطابور وفق العقد: ملف اليتيم (o/g/r_*) أو مستند مسطّح (d/h/del)
     private fun push(): Int {
         val u = user.value ?: return 0; val q = store.outbox(); if (q.isEmpty()) return 0
-        val byOid = LinkedHashMap<String, MutableList<Store.Out>>(); val events = JSONArray()
-        for (e in q) if (Text.canPush(u.role, e.store)) byOid.getOrPut(e.oid) { mutableListOf() }.add(e)
-        val w = JSONArray(); var docs = 0
-        for ((oid, es) in byOid) {
-            val fields = JSONObject(); val mask = JSONArray()
-            for (e in es) { val r = store.get(e.store, e.id) ?: continue; val k = Text.kidField(e.store, e.id); fields.put(k, sv(r.toString())); mask.put(k)
-                if (e.store == "aid" && r.optString("_created") == r.optString("_hlc")) events.put(JSONObject().put("t", "aid").put("oid", oid)) }
-            if (mask.length() == 0) continue
-            w.put(JSONObject().put("update", JSONObject().put("name", dname("orphans", oid)).put("fields", fields)).put("updateMask", JSONObject().put("fieldPaths", mask)).put("updateTransforms", tsXform)); docs++
+        val events = JSONArray(); val w = JSONArray(); val cnt = HashMap<String, Int>()
+        val byOid = LinkedHashMap<String, MutableList<Store.Out>>()
+        for (e in q) {
+            if (!Text.canPush(u.role, e.store, e.id)) continue
+            if (e.store == "orphans" || e.store == "guardians" || e.store in Repo.KIDS) { if (e.oid.isNotEmpty()) byOid.getOrPut(e.oid) { mutableListOf() }.add(e); continue }
+            if (e.store !in Repo.FLAT) continue
+            val r = if (e.op == "del") null else store.get(e.store, e.id)
+            val fields = JSONObject().put("h", sv(r?.optString("_hlc") ?: e.hlc))
+            if (r == null) fields.put("del", JSONObject().put("booleanValue", true)) else { fields.put("d", sv(r.toString())); fields.put("del", JSONObject().put("booleanValue", false)) }
+            if (e.store == "changeRequests" && r != null) { fields.put("oid", sv(r.optString("orphanId"))); fields.put("st", sv(r.optString("status", "pending"))) }
+            w.put(JSONObject().put("update", JSONObject().put("name", dname(e.store, e.id)).put("fields", fields)).put("updateTransforms", tsXform))
+            cnt[e.store] = (cnt[e.store] ?: 0) + 1
         }
-        if (docs > 0) { w.put(pulse(mapOf("orphans" to docs))); commit(w) }
+        for ((oid, es) in byOid) {
+            val fields = JSONObject(); val mask = JSONArray(); var head: JSONObject? = null; var gone = false
+            for (e in es) {
+                val r = if (e.op == "del") null else store.get(e.store, e.id)
+                when (e.store) {
+                    "orphans" -> if (r == null) gone = true else { head = r; fields.put("o", sv(r.toString())); mask.put("o") }
+                    "guardians" -> if (r != null) { fields.put("g", sv(r.toString())); mask.put("g") }
+                    else -> { val k = Text.kidField(e.store, e.id)
+                        fields.put(k, sv((r ?: JSONObject().put("_del", 1).put("s", e.store).put("id", e.id).put("_hlc", e.hlc)).toString())); mask.put(k)
+                        if (r != null && e.store == "aid" && r.optString("_created") == r.optString("_hlc")) events.put(JSONObject().put("t", "aid").put("oid", oid)) }
+                }
+            }
+            if (gone) { fields.put("del", JSONObject().put("booleanValue", true)); mask.put("del") }
+            else if (head != null) { fields.put("del", JSONObject().put("booleanValue", false)); mask.put("del") }
+            if (mask.length() == 0) continue
+            fields.put("h", sv(es.maxOf { it.hlc })).put("oid", sv(oid)).put("v", JSONObject().put("integerValue", "2")); mask.put("h"); mask.put("oid"); mask.put("v")
+            w.put(JSONObject().put("update", JSONObject().put("name", dname("orphans", oid)).put("fields", fields)).put("updateMask", JSONObject().put("fieldPaths", mask)).put("updateTransforms", tsXform))
+            cnt["orphans"] = (cnt["orphans"] ?: 0) + 1
+        }
+        if (w.length() > 0) { w.put(pulse(cnt)); commit(w) }
         store.ack(q.map { it.seq })
         if (events.length() > 0) runCatching { W("/v1/notify", JSONObject().put("session", wses).put("events", events)) }
         return q.size
@@ -209,6 +232,10 @@ class Cloud(ctx: Context, private val ep: Endpoints = Endpoints(), private val s
         } catch (e: Exception) { state.value = state.value.copy(status = "error", msg = e.message ?: "", pending = store.pending()); 0 }
     }
     private fun bump() { state.value = state.value.copy(rev = state.value.rev + 1, pending = store.pending()) }
+    // جلسة محلية بلا شبكة (اختبارات الوحدة)
+    internal fun offlineSession(u: User, mk: ByteArray) { keys = Crypto.derive(mk); user.value = u }
+    fun touch(hlc: String) { store.kv("hlc", hlc); bump() }
+    val repo by lazy { Repo(this) }
 
     // ── الكتابة المحلية (مثل Finance.addAid في الويب) ──
     fun addAid(orphanId: String, typeId: String, date: String, qty: Double?, note: String): JSONObject {
