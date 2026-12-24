@@ -954,7 +954,12 @@ details.adv[open] summary{margin-block-end:8px}
 /* ══════════ مركز القيادة: لوحة تحكم حسب الدور ══════════ */
 .view.cc{container-type:inline-size}
 .board-wrap.cc-compact .board{min-height:0;padding:var(--s5);align-content:start}
-.board-wrap.cc-compact h2{font-size:var(--fs-600);line-height:1.25}
+.board-wrap.cc-compact h2{font-size:var(--fs-500);line-height:1.3}
+.board-wrap.cc-compact h2 br{display:none}
+.board-wrap.cc-compact h2 .line2{margin-inline-start:.28em}
+.board-wrap.cc-compact .board{gap:var(--s2)}
+.hm-fx{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding-inline:14px;border-radius:14px;background:color-mix(in oklch,var(--honey-300) 16%,transparent);color:var(--honey-300);font-size:var(--fs-200);font-weight:500;text-decoration:none;justify-self:start}
+.hm-fx:focus-visible{outline:2px solid var(--ring);outline-offset:2px}
 .board-wrap.cc-compact h2 .line2 svg,.board-wrap.cc-compact .sub,.board-wrap.cc-compact .b-cta{display:none}
 .board-wrap.cc-compact .b-mark{inline-size:min(34%,150px);opacity:.55}
 .cc-role{margin:0;font-size:var(--fs-200);color:color-mix(in oklch,currentColor 75%,transparent)}
@@ -6140,10 +6145,11 @@ VIEWS.reports=function(route){
       const old=Object.fromEntries($$('[data-cu]',el).map(n=>[n.dataset.cu,n.dataset.v]));
       if(hero){
         const d=p.value?round2((c.value-p.value)/p.value*100):null,dir=d==null||Math.abs(d)<.5?'flat':d>0?'up':'down';
+        const ur=Object.entries(c.unrated||{}),raw0=!c.value&&ur.length===1,hasSer=X.series.some(x=>x.value>0),fxGo=repo.can('finance.write')&&ur.length;
         hero.replaceChildren(toFrag(html`<svg class="veins" viewBox="0 0 400 400" aria-hidden="true"><use href="#veins"/></svg>
-          <div class="hm-top"><span class="hm-m">${icon('calendar','sm')}<span>${monthName(cur)}</span></span><span class="delta" data-dir="${dir}">${dir==='flat'?html`<span>${d==null?'لا مقارنة':'مستقر'}</span>`:html`${icon('chev',dir)}<span class="num">${dir==='up'?'+':'−'}${nf2.format(Math.abs(d))}%</span>`}<small>عن ${monthName(prev)}</small></span></div>
-          <div class="hm-row"><div><p class="hm-l">المستلم هذا الشهر</p><p class="hm-v" data-cu="hero">0</p><p class="hm-s">مقابل <b class="num">${money(p.value,B)}</b> في ${monthName(prev)} · الصافي <b class="num">${money(Finance.totals(X.by.received.filter(s=>s.month===cur)).net,B)}</b></p></div>${Charts.spark(X.series.slice(-6).map(s=>s.value))}</div>
-          ${unratedH(c.unrated)}
+          <div class="hm-top"><span class="hm-m">${icon('calendar','sm')}<span>${monthName(cur)}</span></span>${d==null?'':html`<span class="delta" data-dir="${dir}">${dir==='flat'?html`<span>مستقر</span>`:html`${icon('chev',dir)}<span class="num">${dir==='up'?'+':'−'}${nf2.format(Math.abs(d))}%</span>`}<small>عن ${monthName(prev)}</small></span>`}</div>
+          <div class="hm-row"><div><p class="hm-l">المستلم هذا الشهر${raw0?' · قبل التحويل':''}</p><p class="hm-v" data-cu="hero">0</p><p class="hm-s">مقابل <b class="num">${money(p.value,B)}</b> في ${monthName(prev)} · الصافي <b class="num">${money(Finance.totals(X.by.received.filter(s=>s.month===cur)).net,B)}</b></p></div>${hasSer?Charts.spark(X.series.slice(-6).map(s=>s.value)):''}</div>
+          ${raw0?'':unratedH(c.unrated)}${fxGo?html`<a class="hm-fx" href="#/sponsorships">${icon('coins','sm')}<span>حدّد سعر الصرف ليُحسب المبلغ بـ${curSym(B)}</span>${icon('chev','sm mirror')}</a>`:''}
           <div class="hm-meta"><span>مستلمة <b class="num">${nf.format(c.count)}</b> من <b class="num">${nf.format(spon)}</b> مكفولاً</span>${canRep?html`<a class="btn btn-sm" href="#/reports/missing">${icon('alert','sm')}<span>لم يستلم هذا الشهر <b class="num">${nf.format(miss.length)}</b></span></a>`:''}</div>`));
       }
       const kp=[];
@@ -6163,7 +6169,8 @@ VIEWS.reports=function(route){
           <section class="card sec-card lit"><header><h3>${icon('shield')}التنبيهات</h3><small><span class="num">${nf.format(kinds.reduce((a,k)=>a+k[5],0))}</span> تنبيه</small></header>
             <div class="list">${kinds.slice(0,6).map(([k,l,ic,tone,,n])=>html`<${raw(canRep?'a':'div')} class="row"${canRep?raw(` href="#/reports/alerts:${k}"`):''}><span class="type-ic">${icon(ic)}</span><span class="r-t"><b>${l}</b></span><span class="r-end"><span class="chip ${n?tone:'ok'} num">${nf.format(n)}</span>${canRep?icon('chev','sm mirror'):''}</span></${raw(canRep?'a':'div')}>`)}</div></section>
         </div>`));}
-      const fmts={hero:v=>money(round2(v),B),...Object.fromEntries(kp.map(k=>[k[0],k[6]]))},vals={hero:c.value,...Object.fromEntries(kp.map(k=>[k[0],k[2]]))};
+      const ur0=Object.entries(c.unrated||{}),rawH=!c.value&&ur0.length===1;
+      const fmts={hero:v=>money(round2(v),rawH?ur0[0][0]:B),...Object.fromEntries(kp.map(k=>[k[0],k[6]]))},vals={hero:rawH?ur0[0][1]:c.value,...Object.fromEntries(kp.map(k=>[k[0],k[2]]))};
       $$('[data-cu]',el).forEach(n=>{const k=n.dataset.cu;if(old[k]!=null)n.dataset.v=old[k];countFmt(n,Number(vals[k])||0,fmts[k]||(v=>nf.format(Math.round(v))))});
     }
     effect(()=>{['orphans','sponsorships','aid','orphanDonor','media','fxRates','settings','currencies','aidTypes'].forEach(n=>repo.rev(n)());clearTimeout(tmr);tmr=setTimeout(paint,140)});
@@ -6178,7 +6185,8 @@ VIEWS.reports=function(route){
   // [الصلاحية، الأيقونة، النص، الوجهة]؛ يُعرض أول أربعة يملكها الدور
   const ACTS=Object.freeze([['orphans.write','plus','يتيم جديد','#/orphans/new'],['aid.write','aid','تسجيل مساعدة','#/aid'],['finance.write','sponsor','استلام كفالة','#/sponsorships'],['followups.write','followups','متابعة','#/followups'],['finance.read','doc','فواتير الكفلاء','inv'],['expenses.write','expense','مصروف','#/expenses'],['users.manage','accounts','الحسابات','#/accounts'],['reports.read','reports','التقارير','#/reports'],['orphans.read','search','بحث عن يتيم','#/orphans']]);
   const syncText=(st,online=true)=>{const n=st.pending|0;
-    if(!online||st.status==='offline')return['wait','offline',`دون اتصال · ${n?`${nf.format(n)} تعديل ينتظر الإرسال`:'كل شيء محفوظ على جهازك'}`];
+    if(online&&st.status==='offline')return['bad','alert',`تعذّر الوصول للسحابة · ${n?`${nf.format(n)} تعديل ينتظر`:'كل شيء محفوظ على جهازك'}`];
+    if(!online)return['wait','offline',`دون اتصال · ${n?`${nf.format(n)} تعديل ينتظر الإرسال`:'كل شيء محفوظ على جهازك'}`];
     if(st.status==='off'||st.status==='idle')return['wait','globe',n?`${nf.format(n)} تعديل محفوظ على هذا الجهاز`:'محفوظ على هذا الجهاز'];
     if(st.status==='offline')return['wait','offline',`دون اتصال · ${n?`${nf.format(n)} تعديل ينتظر الإرسال`:'كل شيء محفوظ على جهازك'}`];
     if(st.status==='syncing')return['wait','refresh','جارٍ الإرسال والاستقبال…'];
@@ -6214,7 +6222,7 @@ VIEWS.reports=function(route){
     $('.b-body .chips',board)?.before(toFrag(html`<p class="cc-role">${ROLE_TITLE[role]||''} · ${s.user.displayName}</p>`));
     $('.b-body .chips',board)?.append(toFrag(html`<span class="chip cc-sync" data-st="wait" aria-live="polite">${icon('globe')}<span>—</span></span>`));
     // مؤشرات الدور فقط: ما لا يخصّه يُخفى بدل «—»
-    if(kpiSec){const need={sponsorships:'finance.read',monthILS:'finance.read',followups:'followups.read'};$$('.kpi',kpiSec).forEach(k=>{const id=$('[data-kpi]',k)?.dataset.kpi;if((need[id]&&!repo.can(need[id]))||(id==='monthILS'&&hero&&lay.includes('hero')))k.remove()});$('.sec-h .muted',kpiSec)?.remove();kpiSec.classList.add('cc-kpis');kpiSec.dataset.n=String($$('.kpi',kpiSec).length)}
+    if(kpiSec){const need={sponsorships:'finance.read',monthILS:'finance.read',followups:'followups.read'};$$('.kpi',kpiSec).forEach(k=>{const id=$('[data-kpi]',k)?.dataset.kpi;if((need[id]&&!repo.can(need[id]))||(id==='monthILS'&&hero&&lay.includes('hero'))||(id==='followups'&&lay.includes('q')))k.remove()});$('.sec-h .muted',kpiSec)?.remove();kpiSec.classList.add('cc-kpis');kpiSec.dataset.n=String($$('.kpi',kpiSec).length)}
     const acts=ACTS.filter(a=>repo.can(a[0])&&(a[3]==='inv'||routeAllowed(parseHash(a[3])))).slice(0,4);
     const qCard=toFrag(html`<section class="cc-card rise" style="--i:1" aria-labelledby="cc-q-h"><header><h3 id="cc-q-h">${icon('alert')}${Q_TITLE[role]||'ينتظر انتباهك'}</h3><small data-cc="qn"></small></header><div class="cc-q" data-cc="q">${skelList(3)}</div></section>`).firstElementChild;
     const aCard=acts.length?toFrag(html`<section class="cc-card rise" style="--i:2" aria-labelledby="cc-a-h"><header><h3 id="cc-a-h">${icon('spark')}إجراءات سريعة</h3></header><div class="cc-acts">${acts.map(([,ic,l,to])=>to==='inv'?html`<button type="button" data-bulk="inv"><span class="type-ic">${icon(ic)}</span><span>${l}</span></button>`:html`<a href="${to}"><span class="type-ic">${icon(ic)}</span><span>${l}</span></a>`)}</div></section>`).firstElementChild:null;
@@ -6228,7 +6236,7 @@ VIEWS.reports=function(route){
       const t=++tk;let items=await queue().catch(()=>[]);if(t!==tk||!el.isConnected)return;
       if(Q_KEYS[role])items=items.filter(q=>Q_KEYS[role].includes(q.k));
       const hot=items.filter(q=>q.n),total=hot.reduce((a,q)=>a+q.n,0),shown=open?hot:hot.slice(0,4);
-      qn.textContent=hot.length?`${nf.format(total)} عنصر`:'';
+      qn.textContent=hot.length?nf.format(total):'';
       qBox.toggleAttribute('data-zero',!hot.length);
       qBox.replaceChildren(toFrag(hot.length?html`${shown.map(qRow)}${hot.length>4?html`<button type="button" class="cc-more" data-qmore>${open?'عرض أقل':`عرض الكل (${nf.format(hot.length)})`}</button>`:''}`:html`<div class="cc-calm"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 25l10 10L40 13"/></svg><b>لا شيء ينتظرك الآن</b><small>كل الملفات والمتابعات والكفالات في وضعها الصحيح.</small></div>`));
     }
