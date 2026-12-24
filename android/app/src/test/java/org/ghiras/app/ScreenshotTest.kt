@@ -65,6 +65,9 @@ class ScreenshotTest {
     @Test fun analytics() = render("n_home_an", "الاستلام الشهري") { it.cloud.user.value = admin; it.cloud.store.kv("cc.tab", "an") }
     @Test fun activity() = render("n_home_ac", "آخر النشاطات") { it.cloud.user.value = admin; it.cloud.store.kv("cc.tab", "ac") }
     @Test fun more() = render("n_more", "كل الأقسام") { it.cloud.user.value = admin; it.more = true }
+    @Test fun orphansList() = render("n_or_list", "غير مكتمل") { it.cloud.user.value = admin; it.route = "orphans" }
+    @Test fun orphanProfile() = render("n_or_prof", "بيانات الطفل") { it.cloud.user.value = admin; it.route = "orphans"; it.sub = "o:o4" }
+    @Test fun orphanForm() = render("n_or_form", "اكتمال الملف") { it.cloud.user.value = admin; it.route = "orphans"; it.sub = "e:o4" }
 }
 
 @RunWith(RobolectricTestRunner::class)

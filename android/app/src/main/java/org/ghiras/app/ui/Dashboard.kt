@@ -67,7 +67,9 @@ fun loadBoard(app: AppState, caps: Caps): Board {
         if (caps.can("aid.read")) st.list("aid").count { it.optString("date").startsWith(m) && it.optInt("_del") != 1 } else 0)
 }
 
-fun money(v: Double, sym: String): String { val s = java.text.DecimalFormat("#,##0.##", java.text.DecimalFormatSymbols(java.util.Locale.US)).format(v); return if (sym in setOf("$", "€", "£")) "$sym$s" else "$s $sym" }
+// رموز العملات المدمجة في الويب (CUR_DEFAULTS)؛ الرمز يُقبل كما هو
+val CUR_SYM = mapOf("USD" to "$", "ILS" to "₪", "EUR" to "€", "JOD" to "د.أ", "GBP" to "£")
+fun money(v: Double, c: String): String { val sym = CUR_SYM[c] ?: c; val s = java.text.DecimalFormat("#,##0.##", java.text.DecimalFormatSymbols(java.util.Locale.US)).format(v); return if (sym in setOf("$", "€", "£")) "$sym$s" else "$s $sym" }
 
 @Composable
 fun Dashboard(app: AppState, u: User, caps: Caps) {
@@ -81,7 +83,7 @@ fun Dashboard(app: AppState, u: User, caps: Caps) {
         Column(Modifier.rise(1), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             QueueCard(board?.queue, app)
             if (acts.isNotEmpty()) CcCard("إجراءات سريعة", "spark") {
-                acts.chunked(2).forEach { row -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { row.forEach { a -> ActBtn(a, Modifier.weight(1f)) { app.go(a.route) } }; if (row.size < 2) Spacer(Modifier.weight(1f)) } }
+                acts.chunked(2).forEach { row -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { row.forEach { a -> ActBtn(a, Modifier.weight(1f)) { app.go(a.route, if (a.icon == "plus") "new" else null) } }; if (row.size < 2) Spacer(Modifier.weight(1f)) } }
             }
         }
         Tabs(listOf("ov" to "نظرة عامة", "an" to "التحليلات", "ac" to "النشاط"), tab, { tab = it; app.cloud.store.kv("cc.tab", it) }, Modifier.rise(2))

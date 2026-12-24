@@ -39,11 +39,12 @@ import org.ghiras.app.data.User
 class AppState(val cloud: Cloud, initialDark: Boolean, val saveDark: (Boolean) -> Unit) {
     var dark by mutableStateOf(initialDark)
     var route by mutableStateOf("dashboard")
+    var sub by mutableStateOf<String?>(null)
     var more by mutableStateOf(false)
     var me by mutableStateOf(false)
     val toast = Toaster()
     fun toggleDark() { dark = !dark; saveDark(dark) }
-    fun go(id: String) { route = id; more = false; me = false }
+    fun go(id: String, sub: String? = null) { route = id; this.sub = sub; more = false; me = false }
 }
 
 @Composable
@@ -68,13 +69,14 @@ private fun Main(app: AppState, u: User) {
     val dock = remember(allowed) { allowed.filter { it.primary }.let { if (it.size < 2) allowed.take(4) else it } }
     val rest = allowed - dock.toSet()
     val route = ROUTES.firstOrNull { it.id == app.route && caps.allowed(it) } ?: ROUTES[0]
-    BackHandler(app.more || app.me || route.id != "dashboard") { if (app.more) app.more = false else if (app.me) app.me = false else app.go("dashboard") }
+    BackHandler(app.more || app.me || (route.id != "dashboard" && app.sub == null)) { if (app.more) app.more = false else if (app.me) app.me = false else app.go("dashboard") }
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
             Topbar(app, u, route.title)
             AnimatedContent(route.id, transitionSpec = { (fadeIn(tween(350)) + slideInVertically(tween(450, easing = EaseExpo)) { it / 40 }) togetherWith fadeOut(tween(200)) }, label = "route") { id ->
                 when (id) {
                     "dashboard" -> Dashboard(app, u, caps)
+                    "orphans" -> OrphansScreen(app, caps)
                     else -> Pending(ROUTES.first { it.id == id })
                 }
             }
