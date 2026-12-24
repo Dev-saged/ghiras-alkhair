@@ -78,6 +78,9 @@ private fun Main(app: AppState, u: User) {
                     "dashboard" -> Dashboard(app, u, caps)
                     "orphans" -> OrphansScreen(app, caps)
                     "sponsorships" -> SponsorshipsScreen(app, caps)
+                    "donors" -> DonorsScreen(app, caps)
+                    "expenses" -> ExpensesScreen(app, caps)
+                    "aid" -> AidScreen(app, caps)
                     else -> Pending(ROUTES.first { it.id == id })
                 }
             }

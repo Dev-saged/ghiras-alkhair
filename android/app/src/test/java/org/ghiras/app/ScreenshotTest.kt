@@ -42,7 +42,7 @@ class ScreenshotTest {
         val names = listOf("محمد أحمد", "سارة خالد", "علي سعيد", "ليان محمود", "يوسف عمر", "مريم حسن", "آدم ناصر", "جنى فادي")
         val m = LocalDate.now().toString().take(7); val pm = LocalDate.now().minusMonths(1).toString().take(7)
         names.forEachIndexed { i, n -> c.store.put("orphans", j("id" to "o$i", "nameAr" to n, "code" to "${1001 + i}", "region" to "غزة", "status" to "active", "dob" to "2015-0${1 + i % 9}-04", "gender" to if (i % 2 == 1) "female" else "male", "lossType" to "father")) }
-        for (i in 0..4) { c.store.put("orphanDonor", j("id" to "l$i", "orphanId" to "o$i")); c.store.put("sponsorships", j("id" to "p$i", "orphanId" to "o$i", "month" to pm, "status" to "received", "amount" to 100, "currency" to "USD", "netBase" to 360, "rev" to 1)) }
+        for (i in 0..4) { c.store.put("orphanDonor", j("id" to "l$i", "orphanId" to "o$i", "donorId" to "d1", "active" to 1)); c.store.put("sponsorships", j("id" to "p$i", "orphanId" to "o$i", "month" to pm, "status" to "received", "amount" to 100, "currency" to "USD", "netBase" to 360, "rev" to 1)) }
         for (i in 0..2) c.store.put("sponsorships", j("id" to "c$i", "orphanId" to "o$i", "month" to m, "status" to "received", "amount" to 100, "currency" to "USD", "netBase" to 360, "rev" to 1))
         c.store.put("sponsorships", j("id" to "c3", "orphanId" to "o3", "month" to m, "status" to "pending", "amount" to 150, "currency" to "USD", "rev" to 2, "donorId" to "d1", "method" to "bank"))
         c.store.put("donors", j("id" to "d1", "name" to "أبو عبدالله"))
@@ -71,6 +71,10 @@ class ScreenshotTest {
     @Test fun orphansList() = render("n_or_list", "غير مكتمل") { it.cloud.user.value = admin; it.route = "orphans" }
     @Test fun orphanProfile() = render("n_or_prof", "بيانات الطفل") { it.cloud.user.value = admin; it.route = "orphans"; it.sub = "o:o4" }
     @Test fun sponsorships() = render("n_sp_month", "تسجيل جماعي") { it.cloud.user.value = admin; it.route = "sponsorships" }
+    @Test fun donors() = render("n_donors", "متبرع جديد") { it.cloud.user.value = admin; it.route = "donors" }
+    @Test fun donorProfile() = render("n_donor_prof", "الأيتام المكفولون") { it.cloud.user.value = admin; it.route = "donors"; it.sub = "o:d1" }
+    @Test fun expenses() = render("n_expenses", "إجمالي الشهر") { it.cloud.user.value = admin; it.route = "expenses"; it.cloud.store.put("expenses", j("id" to "e1", "date" to LocalDate.now().toString(), "cat" to "transport", "amount" to 60, "currency" to "ILS", "desc" to "مواصلات توزيع الكفالات")); it.cloud.store.put("expenses", j("id" to "e2", "date" to LocalDate.now().toString(), "cat" to "stationery", "amount" to 25, "currency" to "ILS", "desc" to "طباعة إيصالات")) }
+    @Test fun aid() = render("n_aid", "تسليم") { it.cloud.user.value = admin; it.route = "aid"; it.cloud.store.put("aidTypes", j("id" to "t1", "name" to "طرد غذائي", "unit" to "طرد")); it.cloud.store.put("aid", j("id" to "a1", "orphanId" to "o2", "typeId" to "t1", "typeName" to "طرد غذائي", "qty" to 1, "unit" to "طرد", "date" to LocalDate.now().toString())) }
     @Test fun orphanForm() = render("n_or_form", "اكتمال الملف") { it.cloud.user.value = admin; it.route = "orphans"; it.sub = "e:o4" }
 }
 
