@@ -236,6 +236,7 @@ class Cloud(ctx: Context, private val ep: Endpoints = Endpoints(), private val s
     internal fun offlineSession(u: User, mk: ByteArray) { keys = Crypto.derive(mk); user.value = u }
     fun touch(hlc: String) { store.kv("hlc", hlc); bump() }
     val repo by lazy { Repo(this) }
+    val finance by lazy { Finance(this) }
 
     // ── الكتابة المحلية (مثل Finance.addAid في الويب) ──
     fun addAid(orphanId: String, typeId: String, date: String, qty: Double?, note: String): JSONObject {

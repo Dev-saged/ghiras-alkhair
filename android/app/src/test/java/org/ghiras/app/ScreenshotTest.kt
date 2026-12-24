@@ -44,6 +44,9 @@ class ScreenshotTest {
         names.forEachIndexed { i, n -> c.store.put("orphans", j("id" to "o$i", "nameAr" to n, "code" to "${1001 + i}", "region" to "غزة", "status" to "active", "dob" to "2015-0${1 + i % 9}-04", "gender" to if (i % 2 == 1) "female" else "male", "lossType" to "father")) }
         for (i in 0..4) { c.store.put("orphanDonor", j("id" to "l$i", "orphanId" to "o$i")); c.store.put("sponsorships", j("id" to "p$i", "orphanId" to "o$i", "month" to pm, "status" to "received", "amount" to 100, "currency" to "USD", "netBase" to 360, "rev" to 1)) }
         for (i in 0..2) c.store.put("sponsorships", j("id" to "c$i", "orphanId" to "o$i", "month" to m, "status" to "received", "amount" to 100, "currency" to "USD", "netBase" to 360, "rev" to 1))
+        c.store.put("sponsorships", j("id" to "c3", "orphanId" to "o3", "month" to m, "status" to "pending", "amount" to 150, "currency" to "USD", "rev" to 2, "donorId" to "d1", "method" to "bank"))
+        c.store.put("donors", j("id" to "d1", "name" to "أبو عبدالله"))
+        c.store.put("fxRates", j("id" to "r1", "pair" to "USD/ILS", "rate" to 3.65, "date" to "2025-01-01"))
         c.store.put("followups", j("id" to "f1", "orphanId" to "o1", "due" to LocalDate.now().minusDays(3).toString(), "status" to "open"))
         c.store.put("audit", j("id" to "a1", "action" to "create", "entity" to "orphans", "title" to "جنى فادي", "userName" to "ساجد", "ts" to System.currentTimeMillis() - 600_000))
         c.state.value = c.state.value.copy(status = "ok")
@@ -67,6 +70,7 @@ class ScreenshotTest {
     @Test fun more() = render("n_more", "كل الأقسام") { it.cloud.user.value = admin; it.more = true }
     @Test fun orphansList() = render("n_or_list", "غير مكتمل") { it.cloud.user.value = admin; it.route = "orphans" }
     @Test fun orphanProfile() = render("n_or_prof", "بيانات الطفل") { it.cloud.user.value = admin; it.route = "orphans"; it.sub = "o:o4" }
+    @Test fun sponsorships() = render("n_sp_month", "تسجيل جماعي") { it.cloud.user.value = admin; it.route = "sponsorships" }
     @Test fun orphanForm() = render("n_or_form", "اكتمال الملف") { it.cloud.user.value = admin; it.route = "orphans"; it.sub = "e:o4" }
 }
 
