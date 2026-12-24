@@ -496,6 +496,8 @@ a.row:hover{background:color-mix(in oklch,var(--ink) 4%,transparent)}
 /* ══════════ ١٢ الحسابات والنسخ ══════════ */
 .seg[data-n="2"]{grid-template-columns:repeat(2,1fr)}
 .seg[data-n="2"] .thumb{width:calc((100% - 8px) / 2)}
+.seg[data-n="4"]{grid-template-columns:repeat(4,1fr)}
+.seg[data-n="4"] .thumb{width:calc((100% - 8px) / 4)}
 .seg button[aria-selected=true]{color:var(--ink)}
 button.row{width:100%;text-align:start;transition:background-color .25s}
 button.row:hover{background:color-mix(in oklch,var(--ink) 4%,transparent)}
@@ -952,7 +954,12 @@ details.adv[open] summary{margin-block-end:8px}
 /* ══════════ مركز القيادة: لوحة تحكم حسب الدور ══════════ */
 .view.cc{container-type:inline-size}
 .board-wrap.cc-compact .board{min-height:0;padding:var(--s5);align-content:start}
-.board-wrap.cc-compact h2{font-size:var(--fs-600);line-height:1.25}
+.board-wrap.cc-compact h2{font-size:var(--fs-500);line-height:1.3}
+.board-wrap.cc-compact h2 br{display:none}
+.board-wrap.cc-compact h2 .line2{margin-inline-start:.28em}
+.board-wrap.cc-compact .board{gap:var(--s2)}
+.hm-fx{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding-inline:14px;border-radius:14px;background:color-mix(in oklch,var(--honey-300) 16%,transparent);color:var(--honey-300);font-size:var(--fs-200);font-weight:500;text-decoration:none;justify-self:start}
+.hm-fx:focus-visible{outline:2px solid var(--ring);outline-offset:2px}
 .board-wrap.cc-compact h2 .line2 svg,.board-wrap.cc-compact .sub,.board-wrap.cc-compact .b-cta{display:none}
 .board-wrap.cc-compact .b-mark{inline-size:min(34%,150px);opacity:.55}
 .cc-role{margin:0;font-size:var(--fs-200);color:color-mix(in oklch,currentColor 75%,transparent)}
@@ -981,15 +988,35 @@ details.adv[open] summary{margin-block-end:8px}
 .cc-acts a:active,.cc-acts button:active{transform:scale(.97)}
 .cc-acts a:focus-visible,.cc-acts button:focus-visible{outline:2px solid var(--ring);outline-offset:2px}
 .cc-acts .type-ic{width:36px;height:36px}
-.cc-tabs{display:flex;gap:6px;padding:4px;border-radius:18px;background:color-mix(in oklch,var(--ink) 6%,transparent);overflow-x:auto;scrollbar-width:none;position:sticky;inset-block-start:calc(var(--top-h,64px) + 6px);z-index:3;backdrop-filter:blur(10px)}
-.cc-tabs button{flex:1 0 auto;min-height:44px;padding-inline:14px;border-radius:14px;border:0;background:transparent;color:var(--ink-2);font:inherit;font-weight:500;cursor:pointer;transition:background .25s,color .25s}
-.cc-tabs button[aria-selected=true]{background:var(--card);color:var(--ink);box-shadow:0 4px 14px -8px var(--shade)}
-.cc-tabs button:focus-visible{outline:2px solid var(--ring);outline-offset:-2px}
-.cc-panel{display:grid;gap:var(--s5)}
-.cc-panel[hidden]{display:none}
-@starting-style{.cc-panel:not([hidden]){opacity:0;transform:translateY(8px)}}
-.cc-panel{transition:opacity .35s,transform .35s cubic-bezier(.2,.8,.2,1)}
-@media (prefers-reduced-motion:reduce){.cc-panel,.cc-acts a,.cc-acts button,.cc-q a{transition:none}.cc-calm path{animation:none;stroke-dashoffset:0}}
+.cc-more{justify-self:center;min-height:44px;padding-inline:18px;border:0;border-radius:14px;background:color-mix(in oklch,var(--ink) 6%,transparent);color:var(--ink-2);font:inherit;font-size:var(--fs-200);font-weight:500;cursor:pointer}
+.cc-more:hover{color:var(--ink)}.cc-more:focus-visible{outline:2px solid var(--ring);outline-offset:2px}
+.cc-kpis[data-n="3"] .kpis{grid-template-columns:repeat(3,minmax(0,1fr))}
+.cc-kpis[data-n="3"] .kpi{padding:var(--s3);gap:4px}
+.cc-kpis[data-n="3"] .kpi-s{display:none}
+.cc-kpis[data-n="3"] .kpi-v{font-size:var(--fs-600)}
+.cc-kpis[data-n="1"] .kpis{grid-template-columns:1fr}
+@media (min-width:1000px){.view.cc{grid-template-columns:1fr 1fr;align-items:start}.view.cc>.board-wrap,.view.cc>.cc-kpis,.view.cc>.cc-card:has(.cc-acts),.view.cc[data-role=viewer]>.hero-m,.view.cc[data-role=officer]>.cc-card{grid-column:1/-1}.view.cc .cc-acts{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media (prefers-reduced-motion:reduce){.cc-acts a,.cc-acts button,.cc-q a{transition:none}.cc-calm path{animation:none;stroke-dashoffset:0}}
+
+.p-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--s2)}
+.p-tabs button{display:grid;justify-items:center;gap:2px;min-height:76px;padding:10px 6px;border-radius:20px;border-start-end-radius:7px;border:1px solid var(--line);background:var(--card);color:var(--ink-2);font:inherit;font-size:var(--fs-200);font-weight:500;cursor:pointer;transition:border-color .25s,background .25s,color .25s,transform .2s var(--ease-silk)}
+.p-tabs button .ic{color:var(--brand-ink)}
+.p-tabs button b{font-size:var(--fs-400);font-weight:600;color:var(--ink)}
+.p-tabs button[aria-selected=true]{border-color:color-mix(in oklch,var(--brand) 55%,var(--line));background:color-mix(in oklch,var(--brand) 9%,var(--card));color:var(--ink);box-shadow:0 8px 22px -14px color-mix(in oklch,var(--brand) 60%,transparent)}
+.p-tabs button:active{transform:scale(.97)}
+.p-tabs button:focus-visible{outline:2px solid var(--ring);outline-offset:2px}
+.grp>summary{display:flex;align-items:center;gap:var(--s3);min-height:44px;list-style:none;cursor:pointer}
+.grp>summary::-webkit-details-marker{display:none}
+.grp>summary h3{display:flex;align-items:center;gap:10px;flex:1;margin:0;font-size:var(--fs-400)}
+.grp>summary .grp-chev{transform:rotate(-90deg);transition:transform .3s var(--ease-silk);color:var(--ink-3)}
+.grp[open]>summary .grp-chev{transform:rotate(90deg)}
+.grp>summary:focus-visible{outline:2px solid var(--ring);outline-offset:4px;border-radius:12px}
+.grp[open]>.form-grid{margin-block-start:var(--s4)}
+.p-pane{display:grid;gap:var(--s4)}
+.p-pane[hidden]{display:none}
+@starting-style{.p-pane:not([hidden]){opacity:0;transform:translateY(8px)}}
+.p-pane{transition:opacity .3s,transform .35s var(--ease-silk)}
+@media (prefers-reduced-motion:reduce){.p-pane,.p-tabs button{transition:none}}
 
 @media print{.ambient,.topbar,.dock,.rail,#toasts,.banner,#ptr,#splash,.gate{display:none!important}.shell{padding:0!important}body{background:#fff;color:#000}
   body.printing>*:not(#print-doc){display:none!important}body.printing #print-doc{display:block!important}#print-doc img{display:block;width:100%;height:auto;break-after:page}@page{margin:0}}
@@ -1168,7 +1195,7 @@ details.adv[open] summary{margin-block-end:8px}
 <script>
 'use strict';
 /* ══════════ ١ الثوابت ══════════ */
-const APP_VERSION='2.1.0';
+const APP_VERSION='2.2.0';
 // إعداد السحابة الثابت: يتصل كل جهاز تلقائياً
 const CLOUD_PRESET=Object.freeze({project:'ghiras-alkhair',apiKey:'AIzaSyCmVmQHkelH4t6-STrbBr9CXOb14xuEg8c',worker:'https://ghiras-worker.dev-mr07.workers.dev',org:'ghras'});
 const LITE=document.documentElement.dataset.lite==='1';
@@ -1270,8 +1297,10 @@ const mq={dark:matchMedia('(prefers-color-scheme: dark)'),reduce:matchMedia('(pr
 const sysDark=signal(mq.dark.matches),sysReduce=signal(mq.reduce.matches);
 mq.dark.addEventListener?.('change',e=>sysDark.set(e.matches));
 mq.reduce.addEventListener?.('change',e=>sysReduce.set(e.matches));
-const PREF_DEFAULTS=Object.freeze({lockMin:10});
-const sanitizePrefs=p=>{const o={...PREF_DEFAULTS};if(p&&typeof p==='object'){if([5,10,30].includes(p.lockMin))o.lockMin=p.lockMin;if(p.theme==='light'||p.theme==='dark')o.theme=p.theme}return o};
+// القفل بالخمول معطّل افتراضياً (lv=2 يعيد ضبط القيمة القديمة المحفوظة تلقائياً 10 د)
+const LOCK_OPTS=Object.freeze([0,5,10,30]);
+const PREF_DEFAULTS=Object.freeze({lockMin:0,lv:2});
+const sanitizePrefs=p=>{const o={...PREF_DEFAULTS};if(p&&typeof p==='object'){if(p.lv===2&&LOCK_OPTS.includes(p.lockMin))o.lockMin=p.lockMin;if(p.theme==='light'||p.theme==='dark')o.theme=p.theme}return o};
 const prefs=signal(sanitizePrefs(storage.get(APP.keys.prefs,{})));
 const scheme=computed(()=>{const t=prefs().theme;return t==='dark'||t==='light'?t:(sysDark()?'dark':'light')});
 const reducedMotion=computed(()=>sysReduce());
@@ -1463,7 +1492,7 @@ const VIEWS={
       <div data-bind="activity"><div class="card empty compact">${illustration('activity')}<h4>لا نشاط بعد</h4><p>كل إضافة أو صرف أو متابعة تظهر هنا بتوقيتها واسم من قام بها.</p></div></div>
     </section>`);
     effect(()=>{const s=ui.stats();$$('[data-kpi]',el).forEach(n=>{const v=s[n.dataset.kpi];if(v==null){n.textContent='—';n.dataset.v='0'}else countUp(n,Number(v)||0)})});
-    effect(()=>{repo.rev('audit')();const box=$('[data-bind=activity]',el);repo.auditPage({limit:5,kind:'changes'}).then(({rows})=>{if(rows.length&&box.isConnected)box.replaceChildren(toFrag(html`<div class="list">${rows.map(auditItem)}</div>`))}).catch(()=>{})});
+    effect(()=>{repo.rev('audit')();const box=$('[data-bind=activity]',el);if(!box)return;repo.auditPage({limit:5,kind:'changes'}).then(({rows})=>{if(rows.length&&box.isConnected)box.replaceChildren(toFrag(html`<div class="list">${rows.map(auditItem)}</div>`))}).catch(()=>{})});
     effect(()=>{const c=$('[data-bind=online-chip]',el);if(!c)return;const on=ui.online();c.replaceChildren(toFrag(html`${icon(on?'check':'offline')}<span>${on?'متصل بالشبكة':'يعمل دون اتصال'}</span>`))});
     return el;
   },
@@ -1474,7 +1503,8 @@ const VIEWS={
       <div class="list">
         <div class="set-row"><span class="avatar sm" data-bind="me-av"></span><div class="r-t"><b data-bind="me-name"></b><small data-bind="me-role"></small></div></div>
         <div class="set-stack"><div class="r-t"><b>القفل التلقائي عند الخمول</b></div>
-          <div class="seg" role="radiogroup" aria-label="القفل التلقائي" data-seg="lock"><span class="thumb" aria-hidden="true"></span>
+          <div class="seg" role="radiogroup" aria-label="القفل التلقائي" data-seg="lock" data-n="4"><span class="thumb" aria-hidden="true"></span>
+            <button type="button" role="radio" data-act="set-lock" data-v="0"><span>معطّل</span></button>
             <button type="button" role="radio" data-act="set-lock" data-v="5"><span class="num">5</span><span>دقائق</span></button>
             <button type="button" role="radio" data-act="set-lock" data-v="10"><span class="num">10</span><span>دقائق</span></button>
             <button type="button" role="radio" data-act="set-lock" data-v="30"><span class="num">30</span><span>دقيقة</span></button>
@@ -1497,7 +1527,7 @@ const VIEWS={
     <section class="set-group rise" style="--i:4"><h4>عن الجمعية</h4>
       <div class="list"><div class="set-stack"><span class="lockup"><svg class="mark" viewBox="0 0 120 120" style="width:52px;height:52px"><use href="#logo-mark"/></svg><span class="lk-t"><b>${APP.name}</b><small>${APP.nameEn}</small></span></span><p class="muted">${APP.brand.tagline} · ${APP.brand.promise}</p></div></div>
       <div class="contact" style="margin:0">${contactCard()}</div></section>`);
-    effect(()=>{const p=prefs();const seg=$('[data-seg=lock]',el);const i=[5,10,30].indexOf(p.lockMin);seg.querySelector('.thumb').style.setProperty('--i',String(i));$$('[role=radio]',seg).forEach(b=>b.setAttribute('aria-checked',String(Number(b.dataset.v)===p.lockMin)))});
+    effect(()=>{const p=prefs();const seg=$('[data-seg=lock]',el);const i=LOCK_OPTS.indexOf(p.lockMin);seg.querySelector('.thumb').style.setProperty('--i',String(i));$$('[role=radio]',seg).forEach(b=>b.setAttribute('aria-checked',String(Number(b.dataset.v)===p.lockMin)))});
     {const seg=$('[data-seg=perf]',el),cur=perfMode(),i=['auto','on','off'].indexOf(cur);seg.querySelector('.thumb').style.setProperty('--i',String(i));$$('[role=radio]',seg).forEach(b=>b.setAttribute('aria-checked',String(b.dataset.v===cur)))}
     effect(()=>{$$('[data-admin-only]',el).forEach(b=>{b.hidden=repo.session()?.user.role!=='admin'})});
     effect(()=>{const st=libState(),M={loaded:'محمّلة وجاهزة',cached:'مخزّنة على الجهاز — تعمل دون اتصال',missing:'غير مخزّنة بعد؛ تُحمَّل عند أول اتصال'};$('[data-bind=lib-st]',el).textContent=M[st.imgc]||(st.imgc==='error'?'تعذّر التحميل؛ يُستخدم الضغط المدمج':'جارٍ الفحص…');$('[data-bind=lib-xl]',el).textContent=M[st.xlsx]||(st.xlsx==='error'?'تعذّر التحميل؛ يُستخدم التصدير المدمج':'جارٍ الفحص…')});
@@ -3017,7 +3047,7 @@ let statsTimer=0;
 effect(()=>{const s=repo.session();['orphans','sponsorships','followups'].forEach(n=>repo.rev(n)());if(!s)return;clearTimeout(statsTimer);statsTimer=setTimeout(()=>repo.stats().then(st=>{if(st)ui.stats.set(st)}).catch(()=>{}),150)});
 const Idle={last:Date.now()};
 ['pointerdown','keydown','touchstart','wheel'].forEach(ev=>addEventListener(ev,()=>{Idle.last=Date.now()},{passive:true,capture:true}));
-const idleCheck=()=>{if(repo.session.peek()&&Date.now()-Idle.last>prefs.peek().lockMin*60e3)repo.lock('idle')};
+const idleCheck=()=>{const m=prefs.peek().lockMin;if(m>0&&repo.session.peek()&&Date.now()-Idle.last>m*60e3)repo.lock('idle')};
 setInterval(idleCheck,20e3);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)idleCheck()});
 
@@ -3249,26 +3279,30 @@ function lockCard(){
   return el;
 }
 function portalView(){
-  const s=repo.session.peek(),oid=s?.user.orphanId;let tk=0,data=null,draft={},busy=false;
+  const s=repo.session.peek(),oid=s?.user.orphanId;let tk=0,data=null,draft={},busy=false,pane='';
   const onDispose=disposer(),urls=[];onDispose(()=>urls.forEach(u=>URL.revokeObjectURL(u)));
   const el=viewShell(html`<section class="board-wrap rise" style="--i:0"><div class="board" style="min-height:200px"><svg class="veins" viewBox="0 0 400 400" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><use href="#veins"/></svg><div class="b-mark" aria-hidden="true"><svg viewBox="0 0 1024 1024"><use href="#logo-art"/></svg></div>
     <div class="b-body"><p class="eyebrow">${icon('leaf')}<span>${greeting()}</span></p><h2 style="font-size:var(--fs-700)">${s?.user.displayName||''}</h2><p class="sub">${APP.brand.promise}</p></div></div></section>
     <div data-bind="portal" class="portal"><div class="card"><div class="skel" style="height:20px;width:50%"></div><div class="skel" style="height:14px;width:70%;margin-top:12px"></div></div></div>`);
   const box=$('[data-bind=portal]',el);
-  {const pc=pushCard();if(pc)box.after(pc)}
+  const pc=pushCard();if(pc)box.after(pc);
+  // تبويبات البوابة: ملفي / كفالتي / مساعداتي — شاشة واحدة لكل مهمة
+  const showPane=k=>{pane=k;$$('[data-pt]',box).forEach(b=>{const on=b.dataset.pt===k;b.setAttribute('aria-selected',String(on));b.tabIndex=on?0:-1});$$('[data-pane]',box).forEach(x=>x.hidden=x.dataset.pane!==k);if(pc)pc.hidden=k!=='me'};
   const lab=k=>raw(`${esc(fieldLabel(k))}${SELF_REQ.includes(k)?'<i class="rq" aria-hidden="true">*</i>':''}`);
   const val=(o,k)=>draft[k]??(SELF_SECRET.includes(k)?'':o[k]??'');
   const inp=(o,k,{type='text',mode='',dir='',max=80}={})=>{const id=`sf-${k}`,sec=SELF_SECRET.includes(k),saved=sec&&(selfHas(o,k)||(k==='motherNid'&&o.motherNid));return html`<div class="field"><input id="${id}" name="${k}" type="${type}" placeholder=" " value="${type==='date'?parseDateAny(val(o,k)).iso:val(o,k)}" maxlength="${max}" autocomplete="off" spellcheck="false"${dir?raw(` dir="${dir}"`):''}${mode?raw(` inputmode="${mode}"`):''}${type==='date'?raw(` max="${localDate()}"`):''}><label for="${id}">${lab(k)}</label><small data-hint>${saved?'محفوظ ✓ — اكتب قيمة جديدة لتغييره':''}</small></div>`};
   const sel=(o,k,opts)=>{const id=`sf-${k}`,v=val(o,k);return html`<div class="field sel"><select id="${id}" name="${k}"><option value="">—</option>${opts.map(([a,b])=>html`<option value="${a}"${a===v?raw(' selected'):''}>${b}</option>`)}</select><label for="${id}">${lab(k)}</label></div>`};
   const area=(o,k)=>{const id=`sf-${k}`;return html`<div class="field wide"><textarea class="prose" id="${id}" name="${k}" placeholder=" " maxlength="2000">${val(o,k)}</textarea><label for="${id}">${lab(k)}</label></div>`};
-  const grp=(t,ic,inner)=>html`<section class="card sec-card"><header><h3>${icon(ic)}${t}</h3></header><div class="form-grid">${inner}</div></section>`;
-  const formH=o=>{const same_=draft.whatsappSame??o.whatsappSame??true;return html`<form class="self-form" novalidate>
-    ${grp('بيانات الطفل','orphans',html`${inp(o,'nameAr')}${inp(o,'nameEn',{dir:'ltr'})}${inp(o,'nid',{mode:'numeric',dir:'ltr',max:9})}${inp(o,'dob',{type:'date'})}${sel(o,'gender',OPTS.gender)}`)}
-    ${grp('الشهيد والفقد','leaf',html`${inp(o,'martyrName')}${inp(o,'martyrDate',{type:'date'})}${sel(o,'lossType',OPTS.lossType)}`)}
-    ${grp('الوصي والتواصل','user',html`${inp(o,'guardianName')}${sel(o,'guardianRelation',OPTS.guardianRelation)}${inp(o,'guardianNid',{mode:'numeric',dir:'ltr',max:9})}${inp(o,'contactPhone',{type:'tel',mode:'tel',dir:'ltr',max:20})}<label class="check sm wide"><input type="checkbox" name="whatsappSame"${same_?raw(' checked'):''}><span>رقم الواتساب نفس رقم التواصل</span></label>${inp(o,'whatsapp',{type:'tel',mode:'tel',dir:'ltr',max:20})}`)}
-    ${grp('حساب استلام الكفالة','sponsor',html`${sel(o,'walletType',walletOpts(val(o,'walletType')))}${inp(o,'provider',{max:60})}${inp(o,'accountNumber',{dir:'ltr',max:40})}${inp(o,'holderName')}`)}
-    ${grp('السكن','home',html`${sel(o,'region',REGIONS.map(x=>[x,x]))}${sel(o,'housing',OPTS.housing)}${inp(o,'city',{max:60})}${inp(o,'residence',{max:200})}`)}
-    ${grp('بيانات إضافية','doc',html`${inp(o,'birthPlace',{max:60})}${inp(o,'motherName')}${inp(o,'motherNid',{mode:'numeric',dir:'ltr',max:9})}${area(o,'story')}${area(o,'needs')}`)}
+  // مجموعة قابلة للطي: تُفتح الأولى الناقصة فقط، والعنوان يذكر عدد الناقص
+  let firstOpen=null,openSet=null;
+  const grp=(t,ic,inner,keys=[],o={})=>{const miss=keys.filter(k=>SELF_REQ.includes(k)&&!selfHas(o,k)).length,op=openSet?openSet.has(t):firstOpen===null&&miss?(firstOpen=t,true):false;return html`<details class="card sec-card grp"${op?raw(' open'):''}><summary><h3>${icon(ic)}${t}</h3>${miss?html`<span class="chip warn num">ناقص ${nf.format(miss)}</span>`:html`<span class="chip ok">${icon('check','sm')}<span>مكتمل</span></span>`}${icon('chev','sm grp-chev')}</summary><div class="form-grid">${inner}</div></details>`};
+  const formH=o=>{const same_=draft.whatsappSame??o.whatsappSame??true;firstOpen=null;return html`<form class="self-form" novalidate>
+    ${grp('بيانات الطفل','orphans',html`${inp(o,'nameAr')}${inp(o,'nameEn',{dir:'ltr'})}${inp(o,'nid',{mode:'numeric',dir:'ltr',max:9})}${inp(o,'dob',{type:'date'})}${sel(o,'gender',OPTS.gender)}`,['nameAr','nameEn','nid','dob','gender'],o)}
+    ${grp('الشهيد والفقد','leaf',html`${inp(o,'martyrName')}${inp(o,'martyrDate',{type:'date'})}${sel(o,'lossType',OPTS.lossType)}`,['martyrName','martyrDate','lossType'],o)}
+    ${grp('الوصي والتواصل','user',html`${inp(o,'guardianName')}${sel(o,'guardianRelation',OPTS.guardianRelation)}${inp(o,'guardianNid',{mode:'numeric',dir:'ltr',max:9})}${inp(o,'contactPhone',{type:'tel',mode:'tel',dir:'ltr',max:20})}<label class="check sm wide"><input type="checkbox" name="whatsappSame"${same_?raw(' checked'):''}><span>رقم الواتساب نفس رقم التواصل</span></label>${inp(o,'whatsapp',{type:'tel',mode:'tel',dir:'ltr',max:20})}`,['guardianName','guardianRelation','guardianNid','contactPhone','whatsapp'],o)}
+    ${grp('حساب استلام الكفالة','sponsor',html`${sel(o,'walletType',walletOpts(val(o,'walletType')))}${inp(o,'provider',{max:60})}${inp(o,'accountNumber',{dir:'ltr',max:40})}${inp(o,'holderName')}`,['walletType','provider','accountNumber','holderName'],o)}
+    ${grp('السكن','home',html`${sel(o,'region',REGIONS.map(x=>[x,x]))}${sel(o,'housing',OPTS.housing)}${inp(o,'city',{max:60})}${inp(o,'residence',{max:200})}`,['region','housing','city','residence'],o)}
+    ${grp('بيانات إضافية','doc',html`${inp(o,'birthPlace',{max:60})}${inp(o,'motherName')}${inp(o,'motherNid',{mode:'numeric',dir:'ltr',max:9})}${area(o,'story')}${area(o,'needs')}`,['birthPlace','motherName','motherNid','story','needs'],o)}
   </form>`};
   const roH=o=>html`<section class="card sec-card"><header><h3>${icon('orphans')}بياناتي</h3></header><div class="kv">
     ${kvRow('رقم الهوية',html`<span class="num">${o.nid||'—'}</span>`)}${kvRow('تاريخ الميلاد',html`<span class="num">${o.dob||'—'}</span>`)}${kvRow('اسم الشهيد',o.martyrName)}${kvRow('تاريخ الاستشهاد',html`<span class="num">${o.martyrDate||'—'}</span>`)}
@@ -3276,7 +3310,7 @@ function portalView(){
     ${kvRow('المنطقة',o.region)}${kvRow('السكن',optLabel('housing',o.housing))}${kvRow('مكان الإقامة الحالي',o.residence,{wide:true})}${kvRow('نوع الحساب',optLabel('walletType',o.walletType))}${kvRow('البنك / المحفظة',o.provider)}</div></section>`;
   function collect(){const f=$('.self-form',box);if(!f)return draft;const fd=new FormData(f),v={};for(const k of [...SELF_FIELDS,...SELF_SECRET])if(fd.has(k))v[k]=String(fd.get(k)).trim();v.whatsappSame=!!f.elements.whatsappSame?.checked;if(v.whatsappSame)v.whatsapp=v.contactPhone;return v}
   async function paint(){
-    const t=++tk;if($('.self-form',box))draft={...draft,...collect()};
+    const t=++tk;if($('.self-form',box)){draft={...draft,...collect()};openSet=new Set($$('details.grp[open] summary h3',box).map(h=>h.textContent.trim()))}
     try{
       if(!oid)throw 0;const L=await Orphans.load(oid);if(!L)throw 0;
       const[sp,aid,crs,types]=await Promise.all([repo.list('sponsorships',{index:'orphanId',query:oid,pii:'none'}),repo.list('aid',{index:'orphanId',query:oid,pii:'none'}).catch(()=>[]),repo.list('changeRequests',{index:'orphanId',query:oid,pii:'mask'}).catch(()=>[]),Finance.aidTypes(true).catch(()=>[])]);
@@ -3289,14 +3323,21 @@ function portalView(){
       const st=!ed?html`<section class="card self-st" data-s="locked">${portraitRing(o,76,{pct:false})}<div class="r-t"><b>ملفك مؤكَّد ومقفل</b><small>وصلت بياناتك إلى إدارة غراس الخير. لتعديلها اطلب فتح الملف وستصلك الموافقة هنا.</small><div class="btn-row">${ureq?html`<span class="chip warn">${icon('history','sm')}<span>طلب فتح التعديل قيد المراجعة</span></span>`:html`<button type="button" class="btn btn-primary btn-sm" data-p="unlock">${icon('edit','sm')}<span>طلب فتح التعديل</span></button>`}</div></div></section>`
         :html`<section class="card self-st" data-s="${o.selfLock?'window':'open'}">${portraitRing(o,76,{pct:false})}<div class="r-t"><b>${o.selfLock?'التعديل مفتوح لك':'أكمل ملفك'}</b><small>${o.selfLock?html`يمكنك التعديل حتى <span class="num">${fmtDate(o.selfUntil)}</span> ثم يُقفل الملف تلقائياً.`:'عبّئ بياناتك وارفع المرفقات، ثم اضغط «تأكيد وحفظ نهائي». كل حفظ يصل إلى الإدارة مباشرة.'}</small><div class="progress" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><i style="--p:${pct}"></i></div><small><span class="num">${pct}%</span> مكتمل${missF.length+missM.length?html` · ناقص <span class="num">${missF.length+missM.length}</span>`:''}</small></div></section>`;
       const tile=k=>{const sp_=IMG_SPEC[k],m=media.find(x=>x.kind===k);return html`<div class="m-tile" data-kind="${k}">${ed?html`<label class="m-ph${m?' has':''}" data-ph>${icon(sp_.icon)}<span>${m?'استبدال':'إضافة'}</span><input type="file" accept="image/*" hidden data-sfile="${k}"></label>`:html`<button type="button" class="m-ph${m?' has':''}" data-ph data-view="${m?m.id:''}"${m?'':raw(' disabled')}>${icon(sp_.icon)}<span>${m?'':'لا يوجد'}</span></button>`}<b>${sp_.label}${need.includes(k)?raw('<i class="rq" aria-hidden="true">*</i>'):''}</b><p class="m-st" data-mst aria-live="polite">${m?fmtSize(m.size):''}</p></div>`};
-      box.replaceChildren(toFrag(html`${st}${ed?formH(o):roH(o)}
+      if(!pane)pane=ed?'me':'sp';
+      const nRecv=months.filter(m=>spStatus(m.status)==='received').length;
+      const tabsH=html`<div class="p-tabs rise" role="tablist" aria-label="أقسام ملفي">${[['me','user','ملفي',ed?`${pct}%`:'مؤكَّد'],['sp','sponsor','كفالتي',nf.format(nRecv)],['aid','aid','مساعداتي',nf.format(aid.length)]].map(([k,ic,l,n])=>html`<button type="button" role="tab" data-pt="${k}" aria-selected="${String(pane===k)}">${icon(ic)}<span>${l}</span><b class="num">${n}</b></button>`)}</div>`;
+      const hid=k=>pane===k?'':raw(' hidden');
+      box.replaceChildren(toFrag(html`${st}${tabsH}<div class="p-pane" data-pane="me"${hid('me')}>${ed?formH(o):roH(o)}
         <section class="card sec-card"><header><h3>${icon('image')}المرفقات</h3><small>${ed?'صور واضحة؛ تُضغط تلقائياً':'للاطلاع'}</small></header><div class="media-grid">${kinds.map(tile)}</div></section>
         ${ed?html`<div class="save-bar"><div class="r-t"><b>${o.selfLock?'تعديل مفتوح':'حفظ البيانات'}</b><small>${missF.length||missM.length?`ناقص: ${[...missF.map(fieldLabel),...missM.map(k=>IMG_SPEC[k].label)].slice(0,4).join('، ')}${missF.length+missM.length>4?'…':''}`:'كل البيانات المطلوبة مكتملة'}</small></div><button type="button" class="btn btn-line btn-sm" data-p="save">${icon('check','sm')}<span>حفظ</span></button><button type="button" class="btn btn-primary btn-sm" data-p="confirm">${icon('lock','sm')}<span>تأكيد نهائي</span></button></div>`:''}
-        <section class="card sec-card"><header><h3>${icon('sponsor')}سجل الكفالة</h3><small><span class="num">${months.filter(m=>spStatus(m.status)==='received').length}</span> شهر مستلم</small></header>
+        ${crs.length?html`<section class="card sec-card"><header><h3>${icon('doc')}طلباتي</h3></header><div class="list">${crs.map(r=>{const k=r.status||'pending';return html`<div class="row wrap"><span class="r-ic">${icon('edit')}</span><span class="r-t"><b>${crLabel(r.field)}</b><small>${r.reviewNote||r.note||''}</small></span><span class="r-end"><span class="chip ${CR_ST[k]?.[1]||''}">${CR_ST[k]?.[0]||k}</span><small class="muted">${relTime(r._at||Date.now())}</small></span></div>`})}</div></section>`:''}</div>
+        <div class="p-pane" data-pane="sp"${hid('sp')}><section class="card sec-card"><header><h3>${icon('sponsor')}سجل الكفالة</h3><small><span class="num">${months.filter(m=>spStatus(m.status)==='received').length}</span> شهر مستلم</small></header>
           ${months.length?html`<div class="list">${months.map(m=>{const k=spStatus(m.status);return html`<div class="row"><span class="r-ic">${icon('calendar')}</span><span class="r-t"><b>${monthName(m.month)}</b><small>${m.receivedDate?html`استُلمت <span class="num">${m.receivedDate}</span>`:''}</small></span><span class="r-end">${m.amount!=null?html`<b class="num">${money(m.amount,m.currency)}</b>`:''}<span class="chip ${SP_STATUS[k]?.[1]||''}">${SP_STATUS[k]?.[0]||''}</span></span></div>`})}</div>`:html`<p class="muted">لا سجلات كفالة بعد.</p>`}</section>
-        <section class="card sec-card"><header><h3>${icon('aid')}المساعدات</h3><small><span class="num">${aid.length}</span> تسليم</small></header>
+</div>
+        <div class="p-pane" data-pane="aid"${hid('aid')}><section class="card sec-card"><header><h3>${icon('aid')}المساعدات</h3><small><span class="num">${aid.length}</span> تسليم</small></header>
           ${aid.length?html`<div class="list">${aid.map(x=>{const ty=tm.get(x.typeId)||{name:x.typeName,icon:'aid'};return html`<div class="row"><span class="type-ic">${icon(ty.icon||'aid')}</span><span class="r-t"><b>${ty.name||'—'}</b><small><span class="num">${x.date}</span>${x.qty?html` · <span class="num">${nf2.format(x.qty)}</span> ${x.unit||''}`:''}</small></span>${x.value!=null?html`<b class="num">${money(x.value,x.currency)}</b>`:''}</div>`})}</div>`:html`<p class="muted">لا مساعدات مسجلة.</p>`}</section>
-        ${crs.length?html`<section class="card sec-card"><header><h3>${icon('doc')}طلباتي</h3></header><div class="list">${crs.map(r=>{const k=r.status||'pending';return html`<div class="row wrap"><span class="r-ic">${icon('edit')}</span><span class="r-t"><b>${crLabel(r.field)}</b><small>${r.reviewNote||r.note||''}</small></span><span class="r-end"><span class="chip ${CR_ST[k]?.[1]||''}">${CR_ST[k]?.[0]||k}</span><small class="muted">${relTime(r._at||Date.now())}</small></span></div>`})}</div></section>`:''}`));
+</div>`));
+      if(pc)pc.hidden=pane!=='me';
       for(const m of media){repo.getMedia(m.id).then(b=>{if(!b||t!==tk)return;const u=URL.createObjectURL(b);urls.push(u);const ph=$(`[data-kind="${m.kind}"] [data-ph]`,box);if(ph){ph.classList.add('has');ph.querySelector('img')?.remove();ph.prepend(Object.assign(document.createElement('img'),{src:u,alt:''}))}}).catch(()=>{})}
       if(ed){const f=$('.self-form',box);f.addEventListener('input',e=>{const n=e.target.name;if(!n)return;draft[n]=e.target.type==='checkbox'?e.target.checked:e.target.value;const h=e.target.closest('.field')?.querySelector('[data-hint]');if(h&&['nid','guardianNid','motherNid','dob','martyrDate','contactPhone','whatsapp'].includes(n)){const r=Orphans.check({[n]:e.target.value},new Set([n]))[n];h.textContent=r?.[1]||'';h.dataset.l=r?.[0]||''}});
         f.addEventListener('change',e=>{if(e.target.name==='lossType'){draft.lossType=e.target.value;paint()}if(e.target.name==='whatsappSame'){const w=f.elements.whatsapp;if(e.target.checked)w.value=f.elements.contactPhone.value}})}
@@ -3305,13 +3346,13 @@ function portalView(){
   async function save(confirm){
     if(busy||!data)return;const v=collect(),chk=Orphans.check(v),errs=Object.entries(chk).filter(([,x])=>x[0]==='error');
     $$('.field.miss',box).forEach(x=>x.classList.remove('miss'));
-    if(errs.length){const[k,[,m]]=errs[0];$(`[name=${k}]`,box)?.closest('.field')?.classList.add('miss');$(`[name=${k}]`,box)?.focus();return toast(`${fieldLabel(k)}: ${m}`,'error')}
+    if(errs.length){const[k,[,m]]=errs[0];$(`[name=${k}]`,box)?.closest('details')?.setAttribute('open','');$(`[name=${k}]`,box)?.closest('.field')?.classList.add('miss');$(`[name=${k}]`,box)?.focus();return toast(`${fieldLabel(k)}: ${m}`,'error')}
     busy=true;
     try{
       let o=await repo.selfSave(v);
       if(confirm){
         const need=mediaNeed(o),media=await repo.mediaFor(o.id),missF=SELF_REQ.filter(k=>!selfHas(o,k)),missM=need.filter(k=>!media.some(m=>m.kind===k));
-        if(missF.length||missM.length){missF.forEach(k=>$(`[name=${k}]`,box)?.closest('.field')?.classList.add('miss'));Dlg.open({title:'أكمل الملف أولاً',body:html`<p class="muted">لا يمكن التأكيد النهائي قبل إكمال:</p><div class="chips" style="display:flex;flex-wrap:wrap;gap:6px;margin-block:12px">${[...missF.map(fieldLabel),...missM.map(k=>IMG_SPEC[k].label)].map(x=>html`<span class="chip warn">${x}</span>`)}</div><p class="muted">حُفظ ما أدخلته حتى الآن.</p>`});return}
+        if(missF.length||missM.length){missF.forEach(k=>{const f_=$(`[name=${k}]`,box);f_?.closest('details')?.setAttribute('open','');f_?.closest('.field')?.classList.add('miss')});Dlg.open({title:'أكمل الملف أولاً',body:html`<p class="muted">لا يمكن التأكيد النهائي قبل إكمال:</p><div class="chips" style="display:flex;flex-wrap:wrap;gap:6px;margin-block:12px">${[...missF.map(fieldLabel),...missM.map(k=>IMG_SPEC[k].label)].map(x=>html`<span class="chip warn">${x}</span>`)}</div><p class="muted">حُفظ ما أدخلته حتى الآن.</p>`});return}
         if(!(await Dlg.confirm({title:'تأكيد البيانات نهائياً؟',text:'بعد التأكيد يُقفل ملفك ولن تتمكن من التعديل إلا بطلب فتح من الإدارة.',ok:'تأكيد وقفل'})))return;
         o=await repo.selfSave({},{confirm:true});draft={};toast('أُرسل ملفك إلى الإدارة وقُفل','ok',5000);
       }else toast('حُفظت بياناتك','ok');
@@ -3327,6 +3368,7 @@ function portalView(){
   }
   box.addEventListener('change',e=>{const k=e.target.dataset?.sfile;if(k&&e.target.files?.[0]){draft={...draft,...collect()};onFile(k,e.target.files[0]);e.target.value=''}});
   box.addEventListener('click',async e=>{
+    const pt=e.target.closest('[data-pt]');if(pt){showPane(pt.dataset.pt);return}
     const v=e.target.closest('[data-view]');if(v?.dataset.view){try{await viewMedia(v.dataset.view)}catch(err){toast(err.message,'error')}return}
     const p=e.target.closest('[data-p]')?.dataset.p;if(!p||!data)return;
     if(p==='save'||p==='confirm')return save(p==='confirm');
@@ -3345,7 +3387,7 @@ Object.assign(ACTIONS,{
     if(v==='on')root.dataset.lite='1';else if(v==='off')delete root.dataset.lite;
     seg.querySelector('.thumb').style.setProperty('--i',String(['auto','on','off'].indexOf(v)));$$('[role=radio]',seg).forEach(b=>b.setAttribute('aria-checked',String(b===el)));
     toast(v==='auto'?'سيُحدَّد الأداء تلقائياً بعد إعادة فتح التطبيق':'تم تغيير وضع الأداء','ok')},
-  'set-lock':el=>{const v=Number(el.dataset.v);if([5,10,30].includes(v)){prefs.update(p=>({...p,lockMin:v}));}},
+  'set-lock':el=>{const v=Number(el.dataset.v);if(LOCK_OPTS.includes(v)){prefs.update(p=>({...p,lockMin:v,lv:2}));}},
   'pw-eye':el=>{const i=el.parentElement.querySelector('input');const show=i.dataset.mask!==undefined?i.dataset.mask==='1':i.type==='password';if(i.dataset.mask!==undefined)i.dataset.mask=show?'0':'1';else i.type=show?'text':'password';el.replaceChildren(toFrag(icon(show?'eye-off':'eye','sm')));el.setAttribute('aria-label',show?'إخفاء كلمة المرور':'إظهار كلمة المرور')},
   'reg-open':()=>RegPortal.open(),
   'reset-device':async()=>{if(await Dlg.confirm({title:'استبدال بيانات هذا الجهاز؟',text:'تُحذف قاعدة البيانات المحلية على هذا الجهاز فقط ثم تدخل من السحابة من جديد.',ok:'استبدال',danger:true}))await resetDevice()},
@@ -5893,7 +5935,7 @@ async function drawReport(R,l,vc,S=null){
 }
 
 /* ══════════ ٣٧ شاشة التقارير ══════════ */
-const REPORTS=Object.freeze([['stats','الإحصاءات','reports',0],['missing','لم يستلم','alert',1],['overdue','المتأخرون','history',1],['top','الأعلى','spark',0],['statement','كشف حساب','receipt',0],['alerts','التنبيهات','shield',0]]);
+const REPORTS=Object.freeze([['stats','الإحصاءات','reports',0],['missing','لم يستلم','alert',1],['overdue','المتأخرون','history',1],['top','الأعلى','spark',0],['statement','كشف حساب','receipt',0],['alerts','التنبيهات','shield',0],['activity','النشاط','history',0]]);
 const FSEL=Object.freeze({region:['المنطقة',()=>REGIONS.map(r=>[r,r])],status:['حالة الملف',()=>OPTS.status],loss:['نوع الفقد',()=>OPTS.lossType],gender:['الجنس',()=>OPTS.gender]});
 const Q_SAMPLES=Object.freeze(['من لم يستلم هذا الشهر في خانيونس','المتأخرون أكثر من شهرين','أعلى 10 أيتام كفالة آخر 6 أشهر','أعلى 5 متبرعين آخر 12 شهراً','يتيمات الأبوين أقل من 10 سنوات','بدون صورة','تعارض في البيانات','كشف حساب OR573','مساعدات هذا العام']);
 function reportInit(id){
@@ -5926,9 +5968,9 @@ VIEWS.reports=function(route){
       ${chips.length?html`<div class="chips-row" aria-label="المرشحات الحالية">${chips.map(c=>html`<button type="button" class="chip-btn q-chip" data-rm="${c.k}" aria-pressed="true" aria-label="إزالة ${c.label}"><span>${c.label}</span>${icon('x','sm')}</button>`)}<button type="button" class="chip-btn" data-reset>مسح الكل</button></div>`:s.text?'':html`<div class="chips-row" aria-label="أمثلة">${Q_SAMPLES.map(q=>html`<button type="button" class="chip-btn q-ex" data-ex="${q}">${q}</button>`)}</div>`}
       <p class="q-ans" data-ans></p>
       <div class="chips-row" aria-label="نوع التقرير">${REPORTS.filter(r=>fin||!r[3]).map(([k,l,ic])=>html`<button type="button" class="chip-btn rt" data-rt="${k}" aria-pressed="${String(s.type===k)}">${icon(ic,'sm')}<span>${l}</span></button>`)}</div>
-      ${s.type==='alerts'?'':html`<div class="chips-row" aria-label="الفترة">${[[1,'هذا الشهر'],[3,'3 أشهر'],[6,'6 أشهر'],[12,'12 شهراً'],[0,'مخصص']].map(([n,l])=>html`<button type="button" class="chip-btn" data-pre="${n}" aria-pressed="${String(s.preset===n)}">${l}</button>`)}</div>
+      ${['alerts','activity'].includes(s.type)?'':html`<div class="chips-row" aria-label="الفترة">${[[1,'هذا الشهر'],[3,'3 أشهر'],[6,'6 أشهر'],[12,'12 شهراً'],[0,'مخصص']].map(([n,l])=>html`<button type="button" class="chip-btn" data-pre="${n}" aria-pressed="${String(s.preset===n)}">${l}</button>`)}</div>
       ${s.preset===0?html`<div class="form-grid"><div class="field date"><input id="rf-${uid()}" type="month" data-from value="${rngOf(s).from}"><label>من شهر</label></div><div class="field date"><input type="month" data-to value="${rngOf(s).to}"><label>إلى شهر</label></div></div>`:''}`}
-      <div class="chips-row" aria-label="المرشحات">${Object.entries(FSEL).map(([k,[l,opts]])=>html`<button type="button" class="chip-btn" data-fs="${k}" aria-pressed="${String(!!s[k])}">${l}: ${s[k]?(opts().find(o=>o[0]===s[k])?.[1]||s[k]):'الكل'}</button>`)}</div></div>`));
+      ${s.type==='activity'?'':html`<div class="chips-row" aria-label="المرشحات">${Object.entries(FSEL).map(([k,[l,opts]])=>html`<button type="button" class="chip-btn" data-fs="${k}" aria-pressed="${String(!!s[k])}">${l}: ${s[k]?(opts().find(o=>o[0]===s[k])?.[1]||s[k]):'الكل'}</button>`)}</div>`}</div>`));
   }
   const exportBar=()=>html`<div class="btn-row rp-exp"><button type="button" class="btn btn-line btn-sm" data-xlsx>${icon('sheet','sm')}<span>Excel</span></button><button type="button" class="btn btn-line btn-sm" data-pdf>${icon('doc','sm')}<span>PDF</span></button></div>`;
   const head=(title,sub)=>html`<header class="rp-h"><div><h3>${title}</h3><small>${sub}</small></div>${exportBar()}</header>`;
@@ -6005,6 +6047,12 @@ VIEWS.reports=function(route){
         <div class="row card" style="padding:12px 16px"><span class="avatar sm">${initial(T.d.name)}</span><span class="r-t"><b>${T.d.name}</b><small>${optLabel2(DONOR_KIND,T.d.kind)} · <span class="num">${T.kids.length}</span> يتيم</small></span><span class="r-end"><a class="btn btn-ghost btn-sm" href="#/donors/${T.d.id}">${icon('donors','sm')}<span>الملف</span></a><button type="button" class="btn btn-ghost btn-sm" data-subj="">${icon('swap','sm')}<span>تغيير</span></button></span></div>
         ${kpiH([['المستلم',money(T.recv.base,B()),`الصافي ${money(T.recv.net,B())}`],['كفالات مستلمة',nf.format(recv.length),`من ${nf.format(T.sp.length)} سجل`],['الأيتام',nf.format(T.kids.length),'روابط نشطة وملفات']])}${unratedH(T.recv.unrated)}
         ${T.sp.length?html`<div class="list">${T.sp.slice().reverse().slice(0,200).map(x=>{const o=S.oById.get(x.orphanId),k=spStatus(x.status);return html`<button type="button" class="sp-row" data-sp-open="${x.orphanId}|${x.month}"><span class="r-ic">${icon('calendar')}</span><span class="r-t"><b>${monthName(x.month)} — ${o?.nameAr||'—'}</b><small><span class="num">OR${o?.code||x.orphanCode||''}</span></small></span><span class="amt"><b class="num">${money(x.amount,x.currency)}</b><span class="chip ${SP_STATUS[k]?.[1]||''}">${SP_STATUS[k]?.[0]||''}</span></span></button>`})}</div>`:emptyC('','لا كفالات في الفترة')}`};
+    },
+    // آخر التعديلات بتوقيتها وصاحبها (انتقلت من الرئيسية)
+    activity(){
+      current=null;
+      return{ans:'آخر التعديلات على البيانات بتوقيتها واسم من قام بها',html:html`<header class="rp-h"><div><h3>آخر النشاط</h3><small>آخر 30 تعديلاً</small></div></header><div data-act-list>${skelList(4)}</div>`,
+        mount(o){repo.auditPage({limit:30,kind:'changes'}).then(({rows})=>{const b=$('[data-act-list]',o);if(!b?.isConnected)return;b.replaceChildren(toFrag(rows.length?html`<div class="list">${rows.map(auditItem)}</div>`:html`<div class="card empty compact">${illustration('activity')}<h4>لا نشاط بعد</h4><p>كل إضافة أو صرف أو متابعة تظهر هنا بتوقيتها واسم من قام بها.</p></div>`))}).catch(()=>{const b=$('[data-act-list]',o);if(b)b.replaceChildren(toFrag(html`<p class="muted">لا يمكن عرض النشاط لهذا الحساب.</p>`))})}};
     },
     alerts(s,R,f){
       const A=Analytics.alerts(S,f),kinds=ALERT_KINDS.filter(k=>S.fin||!k[4]),sel=s.alert&&A[s.alert]?s.alert:'',tot=kinds.reduce((a,k)=>a+A[k[0]].length,0);
@@ -6083,8 +6131,8 @@ VIEWS.reports=function(route){
     const fin=repo.can('finance.read'),aidR=repo.can('aid.read'),canRep=repo.can('reports.read');let tk=0,tmr=0,first=true;
     const onDispose=disposer();onDispose(()=>{tk++;clearTimeout(tmr)});
     const hero=fin?toFrag(html`<section class="hero-m lit rise" style="--i:1" aria-live="polite"><div class="skel" style="height:170px;opacity:.2"></div></section>`).firstElementChild:null;
-    const dx=toFrag(html`<div class="dx rise" style="--i:2"><div class="kpis">${[1,2,3,4].map(()=>html`<div class="kpi"><div class="skel" style="height:40px;width:40px"></div><div class="skel" style="height:26px;width:60%"></div></div>`)}</div></div>`).firstElementChild;
-    const kpiSec=el.children[1];if(hero)el.children[0].after(hero);kpiSec.after(dx);
+    // التحليلات انتقلت إلى «التقارير»؛ الرئيسية تبقي بطاقة المال فقط
+    const dx=null;if(hero)el.children[0].after(hero);
     const link=(href,inner)=>canRep?html`<a href="${href}" class="link-more">${inner}${icon('chev','sm mirror')}</a>`:'';
     async function paint(){
       const t=++tk;let S;try{S=await Analytics.load()}catch{return}
@@ -6097,10 +6145,11 @@ VIEWS.reports=function(route){
       const old=Object.fromEntries($$('[data-cu]',el).map(n=>[n.dataset.cu,n.dataset.v]));
       if(hero){
         const d=p.value?round2((c.value-p.value)/p.value*100):null,dir=d==null||Math.abs(d)<.5?'flat':d>0?'up':'down';
+        const ur=Object.entries(c.unrated||{}),raw0=!c.value&&ur.length===1,hasSer=X.series.some(x=>x.value>0),fxGo=repo.can('finance.write')&&ur.length;
         hero.replaceChildren(toFrag(html`<svg class="veins" viewBox="0 0 400 400" aria-hidden="true"><use href="#veins"/></svg>
-          <div class="hm-top"><span class="hm-m">${icon('calendar','sm')}<span>${monthName(cur)}</span></span><span class="delta" data-dir="${dir}">${dir==='flat'?html`<span>${d==null?'لا مقارنة':'مستقر'}</span>`:html`${icon('chev',dir)}<span class="num">${dir==='up'?'+':'−'}${nf2.format(Math.abs(d))}%</span>`}<small>عن ${monthName(prev)}</small></span></div>
-          <div class="hm-row"><div><p class="hm-l">المستلم هذا الشهر</p><p class="hm-v" data-cu="hero">0</p><p class="hm-s">مقابل <b class="num">${money(p.value,B)}</b> في ${monthName(prev)} · الصافي <b class="num">${money(Finance.totals(X.by.received.filter(s=>s.month===cur)).net,B)}</b></p></div>${Charts.spark(X.series.slice(-6).map(s=>s.value))}</div>
-          ${unratedH(c.unrated)}
+          <div class="hm-top"><span class="hm-m">${icon('calendar','sm')}<span>${monthName(cur)}</span></span>${d==null?'':html`<span class="delta" data-dir="${dir}">${dir==='flat'?html`<span>مستقر</span>`:html`${icon('chev',dir)}<span class="num">${dir==='up'?'+':'−'}${nf2.format(Math.abs(d))}%</span>`}<small>عن ${monthName(prev)}</small></span>`}</div>
+          <div class="hm-row"><div><p class="hm-l">المستلم هذا الشهر${raw0?' · قبل التحويل':''}</p><p class="hm-v" data-cu="hero">0</p><p class="hm-s">مقابل <b class="num">${money(p.value,B)}</b> في ${monthName(prev)} · الصافي <b class="num">${money(Finance.totals(X.by.received.filter(s=>s.month===cur)).net,B)}</b></p></div>${hasSer?Charts.spark(X.series.slice(-6).map(s=>s.value)):''}</div>
+          ${raw0?'':unratedH(c.unrated)}${fxGo?html`<a class="hm-fx" href="#/sponsorships">${icon('coins','sm')}<span>حدّد سعر الصرف ليُحسب المبلغ بـ${curSym(B)}</span>${icon('chev','sm mirror')}</a>`:''}
           <div class="hm-meta"><span>مستلمة <b class="num">${nf.format(c.count)}</b> من <b class="num">${nf.format(spon)}</b> مكفولاً</span>${canRep?html`<a class="btn btn-sm" href="#/reports/missing">${icon('alert','sm')}<span>لم يستلم هذا الشهر <b class="num">${nf.format(miss.length)}</b></span></a>`:''}</div>`));
       }
       const kp=[];
@@ -6109,7 +6158,7 @@ VIEWS.reports=function(route){
       if(!fin)kp.push(['i','ملفات غير مكتملة',A.incomplete.length,'orphans','honey','تحتاج استكمال',v=>nf.format(Math.round(v)),'#/reports/alerts:incomplete'],['c','تعارضات',A.conflict.length,'shield','rose','في البيانات',v=>nf.format(Math.round(v)),'#/reports/alerts:conflict']);
       const ser=X.series.map(d=>({...d,short:MONTH_SHORT(d.m),tv:money(d.value,B),tl:`${monthName(d.m)} · ${cAr(d.count,W_.k)} مستلمة`}));
       const mRecs=X.recs.filter(s=>s.month===cur),seg=[...SP_KEYS.map(k=>({label:SP_STATUS[k][0],value:mRecs.filter(s=>spStatus(s.status)===k).length,c:SP_TONE[k]})),{label:'بلا سجل',value:miss.filter(m=>m.st==='none').length,c:SP_TONE.none}];
-      dx.classList.toggle('still',!first);first=false;
+      if(dx){dx.classList.toggle('still',!first);first=false;
       dx.replaceChildren(toFrag(html`<section class="sec"><header class="sec-h"><h3>${fin?'هذا الشهر':'نظرة سريعة'}</h3><span class="muted">${monthName(cur)}</span></header>
         <div class="kpis">${kp.map(([k,l,v,ic,tone,sub,,href],i)=>html`<${raw(href&&canRep?'a':'article')} class="kpi lit rise" data-tone="${tone}" style="--i:${i}"${href&&canRep?raw(` href="${esc(href)}"`):''}><span class="kpi-ic">${icon(ic)}</span><p class="kpi-l">${l}</p><p class="kpi-v" data-cu="${k}">0</p><p class="kpi-s">${sub}</p></${raw(href&&canRep?'a':'article')}>`)}</div></section>
         <div class="grid-2">
@@ -6119,8 +6168,9 @@ VIEWS.reports=function(route){
           ${Y?html`<section class="card sec-card lit"><header><h3>${icon('aid')}المساعدات ${y}</h3><small><span class="num">${nf.format(Y.aid.length)}</span> تسليم · <span class="num">${money(Y.aidT.base,B)}</span></small></header>${Y.byType.length?Charts.hbars(Y.byType.slice(0,6).map(t=>({label:t.label,value:t.count}))):html`<p class="muted">لا تسليمات هذا العام بعد.</p>`}${unratedH(Y.aidT.unrated)}</section>`:''}
           <section class="card sec-card lit"><header><h3>${icon('shield')}التنبيهات</h3><small><span class="num">${nf.format(kinds.reduce((a,k)=>a+k[5],0))}</span> تنبيه</small></header>
             <div class="list">${kinds.slice(0,6).map(([k,l,ic,tone,,n])=>html`<${raw(canRep?'a':'div')} class="row"${canRep?raw(` href="#/reports/alerts:${k}"`):''}><span class="type-ic">${icon(ic)}</span><span class="r-t"><b>${l}</b></span><span class="r-end"><span class="chip ${n?tone:'ok'} num">${nf.format(n)}</span>${canRep?icon('chev','sm mirror'):''}</span></${raw(canRep?'a':'div')}>`)}</div></section>
-        </div>`));
-      const fmts={hero:v=>money(round2(v),B),...Object.fromEntries(kp.map(k=>[k[0],k[6]]))},vals={hero:c.value,...Object.fromEntries(kp.map(k=>[k[0],k[2]]))};
+        </div>`));}
+      const ur0=Object.entries(c.unrated||{}),rawH=!c.value&&ur0.length===1;
+      const fmts={hero:v=>money(round2(v),rawH?ur0[0][0]:B),...Object.fromEntries(kp.map(k=>[k[0],k[6]]))},vals={hero:rawH?ur0[0][1]:c.value,...Object.fromEntries(kp.map(k=>[k[0],k[2]]))};
       $$('[data-cu]',el).forEach(n=>{const k=n.dataset.cu;if(old[k]!=null)n.dataset.v=old[k];countFmt(n,Number(vals[k])||0,fmts[k]||(v=>nf.format(Math.round(v))))});
     }
     effect(()=>{['orphans','sponsorships','aid','orphanDonor','media','fxRates','settings','currencies','aidTypes'].forEach(n=>repo.rev(n)());clearTimeout(tmr);tmr=setTimeout(paint,140)});
@@ -6134,11 +6184,9 @@ VIEWS.reports=function(route){
   const ROLE_TITLE=Object.freeze({admin:'مركز إدارة الجمعية',officer:'مكتب الحالات والمتابعة',accountant:'المكتب المالي',viewer:'لوحة المتابعة'});
   // [الصلاحية، الأيقونة، النص، الوجهة]؛ يُعرض أول أربعة يملكها الدور
   const ACTS=Object.freeze([['orphans.write','plus','يتيم جديد','#/orphans/new'],['aid.write','aid','تسجيل مساعدة','#/aid'],['finance.write','sponsor','استلام كفالة','#/sponsorships'],['followups.write','followups','متابعة','#/followups'],['finance.read','doc','فواتير الكفلاء','inv'],['expenses.write','expense','مصروف','#/expenses'],['users.manage','accounts','الحسابات','#/accounts'],['reports.read','reports','التقارير','#/reports'],['orphans.read','search','بحث عن يتيم','#/orphans']]);
-  const TABS=Object.freeze([['ov','نظرة عامة'],['an','التحليلات'],['ac','النشاط']]);
-  const TAB_KEY='ghiras.cc.tab';
-  const tabGet=()=>{try{return localStorage.getItem(TAB_KEY)||'ov'}catch{return 'ov'}};
-  const tabSet=v=>{try{localStorage.setItem(TAB_KEY,v)}catch{}};
-  const syncText=st=>{const n=st.pending|0;
+  const syncText=(st,online=true)=>{const n=st.pending|0;
+    if(online&&st.status==='offline')return['bad','alert',`تعذّر الوصول للسحابة · ${n?`${nf.format(n)} تعديل ينتظر`:'كل شيء محفوظ على جهازك'}`];
+    if(!online)return['wait','offline',`دون اتصال · ${n?`${nf.format(n)} تعديل ينتظر الإرسال`:'كل شيء محفوظ على جهازك'}`];
     if(st.status==='off'||st.status==='idle')return['wait','globe',n?`${nf.format(n)} تعديل محفوظ على هذا الجهاز`:'محفوظ على هذا الجهاز'];
     if(st.status==='offline')return['wait','offline',`دون اتصال · ${n?`${nf.format(n)} تعديل ينتظر الإرسال`:'كل شيء محفوظ على جهازك'}`];
     if(st.status==='syncing')return['wait','refresh','جارٍ الإرسال والاستقبال…'];
@@ -6157,38 +6205,42 @@ VIEWS.reports=function(route){
   }
   const qRow=q=>{const inner=html`<span class="type-ic">${icon(q.ic)}</span><span class="r-t"><b>${q.label}</b></span><span class="chip n num ${q.n?q.tone:'ok'}">${nf.format(q.n)}</span>${q.href?icon('chev','sm mirror'):''}`;
     return q.href?html`<a href="${q.href}" data-q="${q.k}">${inner}</a>`:html`<div class="q" data-q="${q.k}">${inner}</div>`};
+  // ترتيب الرئيسية لكل دور: مهمة واحدة واضحة، والباقي في الأقسام
+  const LAYOUT=Object.freeze({admin:['q','hero','kpi','acts'],accountant:['hero','q','acts'],officer:['q','acts','kpi'],viewer:['hero','kpi']});
+  const Q_KEYS=Object.freeze({accountant:['miss','missed2','noWallet'],officer:['late','soon','req','reg','incomplete','conflict']});
+  const Q_TITLE=Object.freeze({admin:'ينتظر قرارك',accountant:'تحصيل هذا الشهر',officer:'مهامك اليوم'});
   VIEWS.dashboard=function(route){
     const el=base(route),s=repo.session.peek();
     if(!s||s.user.role==='orphan')return el;
-    el.classList.add('cc');
-    const board=$('.board-wrap',el),hero=$('.hero-m',el),dx=$('.dx',el),secs=[...el.children].filter(n=>n.matches('section.sec'));
-    const kpiSec=secs.find(n=>n.querySelector('[data-kpi]')),quick=secs.find(n=>n.querySelector('.snap')),act=secs.find(n=>n.querySelector('[data-bind=activity]'));
+    const role=s.user.role,lay=LAYOUT[role]||LAYOUT.viewer;
+    el.classList.add('cc');el.dataset.role=role;
+    const board=$('.board-wrap',el),hero=$('.hero-m',el),secs=[...el.children].filter(n=>n.matches('section.sec'));
+    const kpiSec=secs.find(n=>n.querySelector('[data-kpi]'));
+    secs.filter(n=>n!==kpiSec).forEach(n=>n.remove());
     board?.classList.add('cc-compact');
-    $('.b-body .chips',board)?.before(toFrag(html`<p class="cc-role">${ROLE_TITLE[s.user.role]||''} · ${s.user.displayName}</p>`));
+    $('[data-bind=online-chip]',board)?.remove();
+    $('.b-body .chips',board)?.before(toFrag(html`<p class="cc-role">${ROLE_TITLE[role]||''} · ${s.user.displayName}</p>`));
     $('.b-body .chips',board)?.append(toFrag(html`<span class="chip cc-sync" data-st="wait" aria-live="polite">${icon('globe')}<span>—</span></span>`));
+    // مؤشرات الدور فقط: ما لا يخصّه يُخفى بدل «—»
+    if(kpiSec){const need={sponsorships:'finance.read',monthILS:'finance.read',followups:'followups.read'};$$('.kpi',kpiSec).forEach(k=>{const id=$('[data-kpi]',k)?.dataset.kpi;if((need[id]&&!repo.can(need[id]))||(id==='monthILS'&&hero&&lay.includes('hero'))||(id==='followups'&&lay.includes('q')))k.remove()});$('.sec-h .muted',kpiSec)?.remove();kpiSec.classList.add('cc-kpis');kpiSec.dataset.n=String($$('.kpi',kpiSec).length)}
     const acts=ACTS.filter(a=>repo.can(a[0])&&(a[3]==='inv'||routeAllowed(parseHash(a[3])))).slice(0,4);
-    const top=toFrag(html`<div class="cc-top rise" style="--i:1">
-      <section class="cc-card" aria-labelledby="cc-q-h"><header><h3 id="cc-q-h">${icon('alert')}ينتظر انتباهك</h3><small data-cc="qn"></small></header><div class="cc-q" data-cc="q">${skelList(3)}</div></section>
-      ${acts.length?html`<section class="cc-card" aria-labelledby="cc-a-h"><header><h3 id="cc-a-h">${icon('spark')}إجراءات سريعة</h3></header><div class="cc-acts">${acts.map(([,ic,l,to])=>to==='inv'?html`<button type="button" data-bulk="inv"><span class="type-ic">${icon(ic)}</span><span>${l}</span></button>`:html`<a href="${to}"><span class="type-ic">${icon(ic)}</span><span>${l}</span></a>`)}</div></section>`:''}
-    </div>`).firstElementChild;
-    const tabs=toFrag(html`<div class="cc-tabs rise" style="--i:2" role="tablist" aria-label="أقسام اللوحة">${TABS.map(([k,l])=>html`<button type="button" role="tab" id="cc-t-${k}" aria-controls="cc-p-${k}" data-tab="${k}">${l}</button>`)}</div>`).firstElementChild;
-    const panel=(k,nodes)=>{const p=document.createElement('div');p.className='cc-panel';p.id=`cc-p-${k}`;p.setAttribute('role','tabpanel');p.setAttribute('aria-labelledby',`cc-t-${k}`);p.append(...nodes.filter(Boolean));return p};
-    const P={ov:panel('ov',[hero,kpiSec]),an:panel('an',[dx]),ac:panel('ac',[act,quick])};
-    (board||el.firstChild).after(top,tabs,P.ov,P.an,P.ac);
-    const show=k=>{if(!P[k]||!P[k].childElementCount)k='ov';for(const[t] of TABS){const on=t===k;P[t].hidden=!on;$(`[data-tab=${t}]`,tabs).setAttribute('aria-selected',String(on));$(`[data-tab=${t}]`,tabs).tabIndex=on?0:-1}tabSet(k)};
-    for(const[t] of TABS)if(!P[t].childElementCount)$(`[data-tab=${t}]`,tabs).hidden=true;
-    tabs.addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(b){show(b.dataset.tab);try{navigator.vibrate&&!reducedMotion.peek()&&navigator.vibrate(8)}catch{}}});
-    tabs.addEventListener('keydown',e=>{if(!['ArrowLeft','ArrowRight'].includes(e.key))return;const vis=[...tabs.querySelectorAll('[data-tab]:not([hidden])')],i=vis.indexOf(document.activeElement);if(i<0)return;const n=vis[(i+(e.key==='ArrowLeft'?1:-1)+vis.length)%vis.length];n.focus();show(n.dataset.tab)});
-    show(tabGet());
-    effect(()=>{const st=Cloud.state(),pill=$('.cc-sync',el);if(!pill)return;const[k,ic,t]=syncText(st);pill.dataset.st=k;pill.replaceChildren(toFrag(html`${icon(ic)}<span>${t}</span>`))});
-    let tk=0,tmr=0;const qBox=$('[data-cc=q]',top),qn=$('[data-cc=qn]',top);
+    const qCard=toFrag(html`<section class="cc-card rise" style="--i:1" aria-labelledby="cc-q-h"><header><h3 id="cc-q-h">${icon('alert')}${Q_TITLE[role]||'ينتظر انتباهك'}</h3><small data-cc="qn"></small></header><div class="cc-q" data-cc="q">${skelList(3)}</div></section>`).firstElementChild;
+    const aCard=acts.length?toFrag(html`<section class="cc-card rise" style="--i:2" aria-labelledby="cc-a-h"><header><h3 id="cc-a-h">${icon('spark')}إجراءات سريعة</h3></header><div class="cc-acts">${acts.map(([,ic,l,to])=>to==='inv'?html`<button type="button" data-bulk="inv"><span class="type-ic">${icon(ic)}</span><span>${l}</span></button>`:html`<a href="${to}"><span class="type-ic">${icon(ic)}</span><span>${l}</span></a>`)}</div></section>`).firstElementChild:null;
+    const parts={q:qCard,hero,kpi:kpiSec,acts:aCard};
+    for(const k of Object.keys(parts))if(!lay.includes(k))parts[k]?.remove();
+    let at=board||el.firstChild;for(const k of lay){const n=parts[k];if(n){at.after(n);at=n}}
+    effect(()=>{const st=Cloud.state(),on=ui.online(),pill=$('.cc-sync',el);if(!pill)return;const[k,ic,t]=syncText(st,on);pill.dataset.st=k;pill.replaceChildren(toFrag(html`${icon(ic)}<span>${t}</span>`))});
+    if(!lay.includes('q'))return el;
+    let tk=0,tmr=0,open=false;const qBox=$('[data-cc=q]',qCard),qn=$('[data-cc=qn]',qCard);
     async function paintQ(){
-      const t=++tk,items=await queue().catch(()=>[]);if(t!==tk||!el.isConnected)return;
-      const hot=items.filter(q=>q.n),total=hot.reduce((a,q)=>a+q.n,0);
-      qn.textContent=hot.length?`${nf.format(total)} عنصر`:'';
+      const t=++tk;let items=await queue().catch(()=>[]);if(t!==tk||!el.isConnected)return;
+      if(Q_KEYS[role])items=items.filter(q=>Q_KEYS[role].includes(q.k));
+      const hot=items.filter(q=>q.n),total=hot.reduce((a,q)=>a+q.n,0),shown=open?hot:hot.slice(0,4);
+      qn.textContent=hot.length?nf.format(total):'';
       qBox.toggleAttribute('data-zero',!hot.length);
-      qBox.replaceChildren(toFrag(hot.length?html`${hot.slice(0,6).map(qRow)}`:html`<div class="cc-calm"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 25l10 10L40 13"/></svg><b>لا شيء ينتظرك الآن</b><small>كل الملفات والمتابعات والكفالات في وضعها الصحيح.</small></div>`));
+      qBox.replaceChildren(toFrag(hot.length?html`${shown.map(qRow)}${hot.length>4?html`<button type="button" class="cc-more" data-qmore>${open?'عرض أقل':`عرض الكل (${nf.format(hot.length)})`}</button>`:''}`:html`<div class="cc-calm"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 25l10 10L40 13"/></svg><b>لا شيء ينتظرك الآن</b><small>كل الملفات والمتابعات والكفالات في وضعها الصحيح.</small></div>`));
     }
+    qBox.addEventListener('click',e=>{if(e.target.closest('[data-qmore]')){open=!open;paintQ()}});
     effect(()=>{['orphans','sponsorships','aid','followups','changeRequests','regRequests','media','orphanDonor'].forEach(n=>repo.rev(n)());clearTimeout(tmr);tmr=setTimeout(paintQ,160)});
     return el;
   };
