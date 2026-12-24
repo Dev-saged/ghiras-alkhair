@@ -4,11 +4,11 @@
 
 <!-- repomap:auto:start (tools/repomap.py — لا تعدّل يدوياً) -->
 ## Code index (auto)
-> 55 ملفاً · 3677 سطراً. للتفاصيل: Grep باسم الرمز ثم Read بنطاق أسطر، لا تقرأ الملفات الكبيرة كاملة.
+> 55 ملفاً · 3692 سطراً. للتفاصيل: Grep باسم الرمز ثم Read بنطاق أسطر، لا تقرأ الملفات الكبيرة كاملة.
 > الأكبر: vectors.json 927 · ghiras-worker.js 377 · schema.json 309 · MainActivity.kt 199 · repomap.py 151 · README.md 127 · firestore.rules 119 · Files.kt 86
 
 ### ./
-- CLAUDE.md (53)
+- CLAUDE.md (63)
 - README.md (127)
 - sw.js (12)
 - version.json (2)
@@ -79,7 +79,7 @@
 ### docs/
 - deploy.md (25)
 - firestore-audit-rules.md (9)
-- repo-map.md (63)
+- repo-map.md (68)
 ### tools/
 - repomap.py (151): files, symbols, build, main
 <!-- repomap:auto:end -->
