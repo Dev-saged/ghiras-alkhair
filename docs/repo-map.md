@@ -52,6 +52,8 @@ JS(~1124-7350): ثوابت1126·أدوات1152·إشارات1188·حالة1209·
 - v2.2.0 قفل الخمول: `LOCK_OPTS=[0,5,10,30]`، الافتراضي 0 (معطّل)، `lv:2` يلغي قيمة 10 القديمة المحفوظة.
 
 - v3 (فرع feature/v3-native): تطبيق أصلي Compose يطابق الموقع: `ui/Theme.kt` رموز الموقع محوّلة sRGB + سلم الخط المرن + `webShape`، `ui/WebIconData.kt` مولّد من رموز i-* (لا يُعدَّل يدوياً)، `ui/Components.kt`، `ui/Shell.kt`، `ui/Gate.kt`، `ui/Dashboard.kt`، `ui/Model.kt`. جرد المطابقة `docs/native-parity.md`. نسخة معاينة `assemblePreview` بمعرّف `.preview`.
+- v3 البيانات والأقسام: `data/Repo.kt` (حفظ/حذف بتشفير الحقول الحساسة والفهرس الأعمى وHLC والسجل)، `data/Orphans.kt` (مخطط اليتيم)، `data/Finance.kt` (العملة الأساس، أسعار الصرف المؤرّخة، المراجعات الشهرية)، `data/Ledger.kt` (المتبرعون، المصروفات، المساعدات)؛ الشاشات `ui/Orphans.kt` `ui/Finance.kt` `ui/Ledger.kt`.
+- v3 اختبارات: `RepoTest` `OrphansTest` `FinanceTest` `LedgerTest` + لقطات `ScreenshotTest` (65 اختباراً)؛ تكامل الويب↔الأصلي `backend/tests/android.e2e.mjs`.
 
 ## Solved bugs (never reintroduce)
 - v1.3.1 صور: `compressImage` يقرأ الملف فوراً ويكشف الصيغة من البايتات (`sniffImage`) ولا يثق بـfile.type؛ HEIC (v1.3.4) بلا ملفات إضافية: `Lib.ensure('heic')` (jsdelivr+SHA، كاش libs) ثم `patchHeic` يزيل new Function فيعمل في iframe srcdoc تحت CSP الصارمة (لا تُخفَّف). `imgSource` مشترك لـcompressImage/regCompress/صورة الموظف/الختم؛ `keepRawImage` يحفظ الأصل بدل الرفض (≤6MB، التسجيل ≤820KB) وIMG_NA معاينة بديلة. SW: طلبات iframe لا تُخزَّن كصفحة التطبيق.
