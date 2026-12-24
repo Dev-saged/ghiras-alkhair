@@ -998,13 +998,14 @@ details.adv[open] summary{margin-block-end:8px}
 @media (min-width:1000px){.view.cc{grid-template-columns:1fr 1fr;align-items:start}.view.cc>.board-wrap,.view.cc>.cc-kpis,.view.cc>.cc-card:has(.cc-acts),.view.cc[data-role=viewer]>.hero-m,.view.cc[data-role=officer]>.cc-card{grid-column:1/-1}.view.cc .cc-acts{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media (prefers-reduced-motion:reduce){.cc-acts a,.cc-acts button,.cc-q a{transition:none}.cc-calm path{animation:none;stroke-dashoffset:0}}
 
-.p-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--s2)}
-.p-tabs button{display:grid;justify-items:center;gap:2px;min-height:76px;padding:10px 6px;border-radius:20px;border-start-end-radius:7px;border:1px solid var(--line);background:var(--card);color:var(--ink-2);font:inherit;font-size:var(--fs-200);font-weight:500;cursor:pointer;transition:border-color .25s,background .25s,color .25s,transform .2s var(--ease-silk)}
-.p-tabs button .ic{color:var(--brand-ink)}
-.p-tabs button b{font-size:var(--fs-400);font-weight:600;color:var(--ink)}
-.p-tabs button[aria-selected=true]{border-color:color-mix(in oklch,var(--brand) 55%,var(--line));background:color-mix(in oklch,var(--brand) 9%,var(--card));color:var(--ink);box-shadow:0 8px 22px -14px color-mix(in oklch,var(--brand) 60%,transparent)}
-.p-tabs button:active{transform:scale(.97)}
-.p-tabs button:focus-visible{outline:2px solid var(--ring);outline-offset:2px}
+.p-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:4px;border-radius:18px;background:color-mix(in oklch,var(--ink) 6%,transparent)}
+.p-tabs button{display:flex;align-items:center;justify-content:center;gap:6px;min-height:48px;padding:6px 8px;border:0;border-radius:14px;background:transparent;color:var(--ink-2);font:inherit;font-size:var(--fs-200);font-weight:500;cursor:pointer;transition:background .25s,color .25s,box-shadow .25s}
+.p-tabs button .ic{width:18px;height:18px;color:currentColor}
+.p-tabs button b{min-width:24px;padding:1px 7px;border-radius:999px;background:color-mix(in oklch,var(--ink) 8%,transparent);font-size:var(--fs-100);font-weight:600;color:inherit}
+.p-tabs button[aria-selected=true]{background:var(--card);color:var(--ink);box-shadow:0 4px 14px -8px var(--shade)}
+.p-tabs button[aria-selected=true] b{background:color-mix(in oklch,var(--brand) 16%,transparent);color:var(--brand-ink)}
+.p-tabs button:focus-visible{outline:2px solid var(--ring);outline-offset:-2px}
+.set-logout{width:100%;justify-content:center;color:var(--danger)}
 .grp>summary{display:flex;align-items:center;gap:var(--s3);min-height:44px;list-style:none;cursor:pointer}
 .grp>summary::-webkit-details-marker{display:none}
 .grp>summary h3{display:flex;align-items:center;gap:10px;flex:1;margin:0;font-size:var(--fs-400)}
@@ -1195,7 +1196,7 @@ details.adv[open] summary{margin-block-end:8px}
 <script>
 'use strict';
 /* ══════════ ١ الثوابت ══════════ */
-const APP_VERSION='2.2.0';
+const APP_VERSION='2.2.1';
 // إعداد السحابة الثابت: يتصل كل جهاز تلقائياً
 const CLOUD_PRESET=Object.freeze({project:'ghiras-alkhair',apiKey:'AIzaSyCmVmQHkelH4t6-STrbBr9CXOb14xuEg8c',worker:'https://ghiras-worker.dev-mr07.workers.dev',org:'ghras'});
 const LITE=document.documentElement.dataset.lite==='1';
@@ -1515,7 +1516,7 @@ const VIEWS={
             <button type="button" role="radio" data-act="set-perf" data-v="on"><span>خفيف</span></button>
             <button type="button" role="radio" data-act="set-perf" data-v="off"><span>كامل</span></button>
           </div></div>
-        <div class="set-stack"><div class="btn-row"><button type="button" class="btn btn-line btn-sm" data-act="pw-change">${icon('key','sm')}<span>تغيير كلمة المرور</span></button><button type="button" class="btn btn-line btn-sm" data-act="lock-now">${icon('lock','sm')}<span>قفل الآن</span></button><button type="button" class="btn btn-line btn-sm" data-act="show-recovery" data-admin-only hidden>${icon('shield','sm')}<span>مفتاح الاسترداد</span></button><button type="button" class="btn btn-ghost btn-sm" data-act="logout">${icon('logout','sm')}<span>تسجيل الخروج</span></button></div></div>
+        <div class="set-stack"><div class="btn-row"><button type="button" class="btn btn-line btn-sm" data-act="pw-change">${icon('key','sm')}<span>تغيير كلمة المرور</span></button><button type="button" class="btn btn-line btn-sm" data-act="lock-now">${icon('lock','sm')}<span>قفل الآن</span></button><button type="button" class="btn btn-line btn-sm" data-act="show-recovery" data-admin-only hidden>${icon('shield','sm')}<span>مفتاح الاسترداد</span></button></div><button type="button" class="btn btn-ghost set-logout" data-act="logout">${icon('logout','sm')}<span>تسجيل الخروج</span></button></div>
       </div></section>
     <section class="set-group rise" style="--i:2"><h4>الإصدار والتحديثات</h4>
       <div class="list">
@@ -6183,7 +6184,7 @@ VIEWS.reports=function(route){
   const base=VIEWS.dashboard;
   const ROLE_TITLE=Object.freeze({admin:'مركز إدارة الجمعية',officer:'مكتب الحالات والمتابعة',accountant:'المكتب المالي',viewer:'لوحة المتابعة'});
   // [الصلاحية، الأيقونة، النص، الوجهة]؛ يُعرض أول أربعة يملكها الدور
-  const ACTS=Object.freeze([['orphans.write','plus','يتيم جديد','#/orphans/new'],['aid.write','aid','تسجيل مساعدة','#/aid'],['finance.write','sponsor','استلام كفالة','#/sponsorships'],['followups.write','followups','متابعة','#/followups'],['finance.read','doc','فواتير الكفلاء','inv'],['expenses.write','expense','مصروف','#/expenses'],['users.manage','accounts','الحسابات','#/accounts'],['reports.read','reports','التقارير','#/reports'],['orphans.read','search','بحث عن يتيم','#/orphans']]);
+  const ACTS=Object.freeze([['orphans.write','plus','يتيم جديد','#/orphans/new'],['aid.write','aid','مساعدة','#/aid'],['finance.write','sponsor','استلام كفالة','#/sponsorships'],['followups.write','followups','متابعة','#/followups'],['finance.read','doc','فواتير الكفلاء','inv'],['expenses.write','expense','مصروف','#/expenses'],['users.manage','accounts','الحسابات','#/accounts'],['reports.read','reports','التقارير','#/reports'],['orphans.read','search','بحث عن يتيم','#/orphans']]);
   const syncText=(st,online=true)=>{const n=st.pending|0;
     if(online&&st.status==='offline')return['bad','alert',`تعذّر الوصول للسحابة · ${n?`${nf.format(n)} تعديل ينتظر`:'كل شيء محفوظ على جهازك'}`];
     if(!online)return['wait','offline',`دون اتصال · ${n?`${nf.format(n)} تعديل ينتظر الإرسال`:'كل شيء محفوظ على جهازك'}`];
