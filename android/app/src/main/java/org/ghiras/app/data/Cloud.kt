@@ -13,7 +13,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.time.LocalDate
 
-data class User(val id: String, val username: String, val name: String, val role: String, val orphanId: String) {
+data class User(val id: String, val username: String, val name: String, val role: String, val orphanId: String, val must: Boolean = false) {
     val staff get() = role in setOf("admin", "officer", "accountant", "viewer")
     val writer get() = role in setOf("admin", "officer", "accountant")
     val roleTitle get() = when (role) { "admin" -> "مدير النظام"; "officer" -> "مسؤول حالات"; "accountant" -> "محاسب"; "viewer" -> "مطّلع"; else -> "يتيم / وصي" }
@@ -23,11 +23,12 @@ data class Endpoints(val worker: String = Config.WORKER, val fsBase: String = Co
 data class SyncState(val status: String = "idle", val pending: Int = 0, val last: Long = 0, val msg: String = "", val rev: Long = 0)
 
 // نسخة أصلية من محرك المزامنة في الويب وفق contract/schema.json: pulse ← الحد الأدنى ← رفع ← سحب بالدلتا
-class Cloud(ctx: Context, private val ep: Endpoints = Endpoints(), private val sec: Secrets = SecureStore(ctx)) {
+class Cloud(private val ctx: Context, private val ep: Endpoints = Endpoints(), private val sec: Secrets = SecureStore(ctx)) {
     val store = Store(ctx)
     val state = MutableStateFlow(SyncState())
     val user = MutableStateFlow<User?>(null)
     var keys: Crypto.Keys? = null; private set
+    internal var mk: ByteArray? = null; private set
     private var idTok = ""; private var refresh = ""; private var exp = 0L; private var wses = ""; private var auth = ""
     private val mutex = Mutex()
     val clock: Hlc by lazy {
@@ -38,10 +39,10 @@ class Cloud(ctx: Context, private val ep: Endpoints = Endpoints(), private val s
     // ── الجلسة ──
     fun restore(): Boolean {
         val j = sec.get("session")?.let { runCatching { JSONObject(it) }.getOrNull() } ?: return false
-        keys = Crypto.derive(Crypto.unb64u(j.getString("mk"))); auth = j.optString("auth"); refresh = j.optString("refresh"); wses = j.optString("wses")
+        mk = Crypto.unb64u(j.getString("mk")); keys = Crypto.derive(mk!!); auth = j.optString("auth"); refresh = j.optString("refresh"); wses = j.optString("wses")
         user.value = userOf(j.getJSONObject("user")); bump(); return true
     }
-    private fun userOf(u: JSONObject) = User(u.getString("id"), u.optString("username"), u.optString("displayName").ifEmpty { u.optString("username") }, u.optString("role", "viewer"), u.optString("orphanId").takeIf { it != "null" } ?: "")
+    private fun userOf(u: JSONObject) = User(u.getString("id"), u.optString("username"), u.optString("displayName").ifEmpty { u.optString("username") }, u.optString("role", "viewer"), u.optString("orphanId").takeIf { it != "null" } ?: "", u.optInt("mustChange") == 1)
     private fun persist(mk: ByteArray, u: JSONObject) = sec.put("session", JSONObject().put("mk", Crypto.b64u(mk)).put("auth", auth).put("refresh", refresh).put("wses", wses).put("user", u).toString())
 
     private fun W(path: String, body: JSONObject = JSONObject()) = Http.json(ep.worker + path, body.put("org", ep.org))
@@ -57,7 +58,7 @@ class Cloud(ctx: Context, private val ep: Endpoints = Endpoints(), private val s
         val k = Crypto.derive(mk)
         val kc = r.optString("keycheck"); if (kc.isNotEmpty() && runCatching { Crypto.dec(k.aes, kc, "keycheck") }.getOrNull() != "ghiras-ok") throw CloudError("MISMATCH", 0)
         if (store.kv("uid")?.let { it != usr.getString("id") } == true) store.wipe()
-        store.kv("uid", usr.getString("id")); store.kv("lastUser", u); keys = k; exchange(r); user.value = userOf(usr); persist(mk, usr); bump()
+        store.kv("uid", usr.getString("id")); store.kv("lastUser", u); keys = k; this.mk = mk; exchange(r); user.value = userOf(usr); persist(mk, usr); bump()
     }
     // إعادة دخول صامتة بعد انتهاء جلسة الخادم (12 ساعة) بالمحقِّق المحفوظ مشفّراً
     private fun relogin() {
@@ -76,7 +77,17 @@ class Cloud(ctx: Context, private val ep: Endpoints = Endpoints(), private val s
         if (res.status != 200) { relogin(); return }
         val j = res.json(); idTok = j.getString("id_token"); refresh = j.getString("refresh_token"); exp = System.currentTimeMillis() + j.optLong("expires_in", 3600) * 1000 - 60_000
     }
-    fun logout(wipe: Boolean) { sec.clear(); keys = null; user.value = null; idTok = ""; refresh = ""; wses = ""; auth = ""; if (wipe) store.wipe(); bump() }
+    // طلب موقّع بجلسة الخادم؛ انتهاء الجلسة يُعاد بصمت مرة واحدة
+    internal fun wk(path: String, body: JSONObject): JSONObject = try { W(path, body.put("session", wses)) } catch (e: CloudError) { if (e.status == 401 && e.code != "DELETED" && e.code != "SUSPENDED") { relogin(); W(path, body.put("session", wses)) } else throw e }
+    // التحقق من كلمة المرور الحالية بمطابقة المحقِّق المحفوظ (دون طلب دخول جديد)
+    internal fun checkPassword(pw: String): Boolean { val u = user.value ?: return false; val s = W("/v1/salt", JSONObject().put("username", u.username))
+        return Crypto.passKeys(pw, Crypto.unb64u(s.getString("salt")), s.getInt("iter")).auth == auth }
+    // تعيين كلمة مرور المستخدم لنفسه (ومنها التغيير الإلزامي الأول): جلسة جديدة ومحقِّق جديد
+    internal fun selfCreds(c: JSONObject, newAuth: String) {
+        val r = wk("/v1/creds/self", JSONObject().put("creds", c)); auth = newAuth; exchange(r)
+        val u = r.getJSONObject("user"); user.value = userOf(u); mk?.let { persist(it, u) }; bump()
+    }
+    fun logout(wipe: Boolean) { sec.clear(); keys = null; mk = null; user.value = null; idTok = ""; refresh = ""; wses = ""; auth = ""; if (wipe) store.wipe(); bump() }
     val linked get() = user.value != null
 
     // ── Firestore REST ──
@@ -115,16 +126,17 @@ class Cloud(ctx: Context, private val ep: Endpoints = Endpoints(), private val s
     }
     val outdated get() = minV.isNotEmpty() && Text.verCmp(BuildConfig.VERSION_NAME, minV) < 0
     // نفس CLOUD_PULL في الموقع؛ ما لا تسمح به قواعد الدور يُتجاوز دون إيقاف البقية
-    private fun pullColls(u: User): List<String> = if (!u.staff) emptyList() else listOf("settings", "currencies", "fxRates", "aidTypes", "letterheads", "programs", "tags", "donors", "users", "orphans", "changeRequests", "regCodes", "regRequests", "staff", "staffPay", "projects", "expenses", "audit")
+    private fun pullColls(u: User): List<String> = if (!u.staff) emptyList() else listOf("settings", "currencies", "fxRates", "aidTypes", "letterheads", "programs", "tags", "donors", "users", "orphans", "changeRequests", "regCodes", "regRequests", "staff", "staffPay", "projects", "expenses", "audit", "mediaIdx")
     fun lastUsername() = store.kv("lastUser") ?: ""
     private fun pull(pd: JSONObject?): Int {
         val u = user.value ?: return 0; val cnt = pd?.optJSONObject("fields")?.keys()?.asSequence()?.associateWith { fv(pd, it)?.toString() } ?: emptyMap()
         val cur = cursor(); val p = cur.getJSONObject("p"); val t = cur.getJSONObject("t"); var n = 0
         if (!u.staff && u.orphanId.isNotEmpty()) {
-            val sig = listOf(cnt["orphans"], cnt["changeRequests"]).joinToString("|")
+            val sig = listOf(cnt["orphans"], cnt["changeRequests"], cnt["mediaIdx"]).joinToString("|")
             if (p.optString("~self") != sig) {
                 getDoc("orphans", u.orphanId)?.let { n += apply("orphans", it) }
                 for (d in query("changeRequests", null, "oid" to u.orphanId)) n += apply("changeRequests", d)
+                for (d in runCatching { query("mediaIdx", null, "oid" to u.orphanId) }.getOrDefault(emptyList())) n += runCatching { apply("mediaIdx", d) }.getOrDefault(0)
                 for (c in listOf("aidTypes", "currencies")) for (d in query(c, null)) n += apply(c, d)
                 p.put("~self", sig)
             }
@@ -144,8 +156,9 @@ class Cloud(ctx: Context, private val ep: Endpoints = Endpoints(), private val s
     private fun idOf(name: String) = java.net.URLDecoder.decode(name.substringAfterLast('/'), "UTF-8")
     private fun apply(coll: String, d: JSONObject): Int {
         val id = idOf(d.getString("name"))
-        if (fv(d, "del") == true) return if (store.delete(coll, id, fv(d, "h")?.toString() ?: "")) 1 else 0
+        if (fv(d, "del") == true) return if (store.delete(if (coll == "mediaIdx") "media" else coll, id, fv(d, "h")?.toString() ?: "")) { if (coll == "mediaIdx") mediaFile(id).delete(); 1 } else 0
         if (coll == "orphans") return applyBundle(id, d)
+        if (coll == "mediaIdx") return applyMedia(d)
         val v = runCatching { JSONObject(fv(d, "d")?.toString() ?: "") }.getOrNull() ?: return 0
         clock.recv(v.optString("_hlc")); return if (store.put(coll, v)) 1 else 0
     }
@@ -167,6 +180,33 @@ class Cloud(ctx: Context, private val ep: Endpoints = Endpoints(), private val s
         return n
     }
 
+    // ── الوسائط: مشفّرة على الجهاز (encRaw)، والملف في R2 عبر الـWorker أو أجزاء Firestore في النسخ الأقدم ──
+    fun mediaFile(id: String) = java.io.File(java.io.File(ctx.filesDir, "media").apply { mkdirs() }, id.replace(Regex("[^\\w.-]"), "_") + ".bin")
+    private fun applyMedia(d: JSONObject): Int {
+        val v = runCatching { JSONObject(fv(d, "d")?.toString() ?: "") }.getOrNull() ?: return 0; val id = v.optString("id"); if (id.isEmpty()) return 0
+        val cur = store.get("media", id); if (cur != null && cur.optString("_hlc") >= v.optString("_hlc") && mediaFile(id).exists()) return 0
+        val bytes: ByteArray = if (v.optInt("r2") == 1) {
+            val r = Http.call(ep.worker + "/v1/media/get", body = JSONObject().put("org", ep.org).put("session", wses).put("id", id).toString().toByteArray(), timeout = 90000)
+            if (r.status == 404 || r.status == 403) return 0; if (r.status !in 200..299) throw CloudError("HTTP_${r.status}", r.status); r.body
+        } else { val n = v.optInt("n"); if (n <= 0) return 0
+            val parts = (0 until minOf(64, n)).map { i -> getDoc("mediaChunks", "${id}__$i")?.optJSONObject("fields")?.optJSONObject("b")?.optString("bytesValue") ?: return 0 }
+            parts.map { java.util.Base64.getDecoder().decode(it) }.fold(ByteArray(0)) { a, b -> a + b } }
+        mediaFile(id).writeBytes(bytes); v.remove("n"); v.remove("r2"); clock.recv(v.optString("_hlc")); store.put("media", v, force = true); return 1
+    }
+    private fun pushMedia(e: Store.Out, w: JSONArray, cnt: HashMap<String, Int>) {
+        val m = if (e.op == "del") null else store.get("media", e.id)
+        if (m == null) { runCatching { Http.call(ep.worker + "/v1/media/del", body = JSONObject().put("org", ep.org).put("session", wses).put("id", e.id).toString().toByteArray(), timeout = 20000) }
+            w.put(JSONObject().put("update", JSONObject().put("name", dname("mediaIdx", e.id)).put("fields", JSONObject().put("del", JSONObject().put("booleanValue", true)).put("h", sv(e.hlc)).put("oid", sv("")))).put("updateTransforms", tsXform)); cnt["mediaIdx"] = (cnt["mediaIdx"] ?: 0) + 1; return }
+        val f = mediaFile(e.id); if (!f.exists()) return; val oid = if (m.optString("kind") == "notice") "" else m.optString("orphanId")
+        val r = Http.call(ep.worker + "/v1/media/put", body = f.readBytes(), type = "application/octet-stream", headers = mapOf("X-Org" to ep.org, "X-Session" to wses, "X-Media" to e.id, "X-Oid" to oid), timeout = 90000)
+        if (r.status !in 200..299) throw CloudError(runCatching { r.json().optString("error") }.getOrNull()?.ifEmpty { null } ?: "HTTP_${r.status}", r.status)
+        w.put(JSONObject().put("update", JSONObject().put("name", dname("mediaIdx", e.id)).put("fields", JSONObject().put("d", sv(JSONObject(m.toString()).put("n", -1).put("r2", 1).toString())).put("h", sv(m.optString("_hlc"))).put("oid", sv(oid)))).put("updateTransforms", tsXform))
+        cnt["mediaIdx"] = (cnt["mediaIdx"] ?: 0) + 1
+    }
+    // صور طلبات التسجيل المشفّرة بمفتاح التسجيل (تُحذف بعد البتّ)
+    internal fun regMedia(rid: String, kind: String): ByteArray? = getDoc("regMedia", "${rid}__$kind")?.optJSONObject("fields")?.optJSONObject("b")?.optString("stringValue")?.let { Crypto.unb64u(it) }
+    internal fun regMediaDrop(rid: String, kinds: List<String>) = runCatching { commit(JSONArray().apply { kinds.forEach { put(JSONObject().put("delete", dname("regMedia", "${rid}__$it"))) } }) }
+
     // ── الرفع ──
     // رفع الطابور وفق العقد: ملف اليتيم (o/g/r_*) أو مستند مسطّح (d/h/del)
     private fun push(): Int {
@@ -175,6 +215,7 @@ class Cloud(ctx: Context, private val ep: Endpoints = Endpoints(), private val s
         val byOid = LinkedHashMap<String, MutableList<Store.Out>>()
         for (e in q) {
             if (!Text.canPush(u.role, e.store, e.id)) continue
+            if (e.store == "media") { pushMedia(e, w, cnt); continue }
             if (e.store == "orphans" || e.store == "guardians" || e.store in Repo.KIDS) { if (e.oid.isNotEmpty()) byOid.getOrPut(e.oid) { mutableListOf() }.add(e); continue }
             if (e.store !in Repo.FLAT) continue
             val r = if (e.op == "del") null else store.get(e.store, e.id)
@@ -233,13 +274,17 @@ class Cloud(ctx: Context, private val ep: Endpoints = Endpoints(), private val s
     }
     private fun bump() { state.value = state.value.copy(rev = state.value.rev + 1, pending = store.pending()) }
     // جلسة محلية بلا شبكة (اختبارات الوحدة)
-    internal fun offlineSession(u: User, mk: ByteArray) { keys = Crypto.derive(mk); user.value = u }
+    internal fun offlineSession(u: User, mk: ByteArray) { keys = Crypto.derive(mk); this.mk = mk; user.value = u }
     fun touch(hlc: String) { store.kv("hlc", hlc); bump() }
     val repo by lazy { Repo(this) }
     val finance by lazy { Finance(this) }
     val ledger by lazy { Ledger(this) }
     val team by lazy { Team(this) }
     val analytics by lazy { Analytics(this) }
+    val accounts by lazy { Accounts(this) }
+    val media by lazy { Media(this) }
+    val admin by lazy { Admin(this) }
+    internal val endpoint get() = ep
 
     // ── الكتابة المحلية (مثل Finance.addAid في الويب) ──
     fun addAid(orphanId: String, typeId: String, date: String, qty: Double?, note: String): JSONObject {

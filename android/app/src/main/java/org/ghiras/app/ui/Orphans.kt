@@ -72,8 +72,10 @@ fun PortraitRing(o: JSONObject, size: Dp, showPct: Boolean = true) {
             drawArc(p.ink.copy(.08f), 0f, 360f, false, Offset(w / 2, w / 2), Size(this.size.width - w, this.size.height - w), style = Stroke(w))
             drawArc(if (pct >= 100) p.ok else Raw.honey400, -90f, 360f * a.value, false, Offset(w / 2, w / 2), Size(this.size.width - w, this.size.height - w), style = Stroke(w, cap = StrokeCap.Round))
         }
+        val th = remember(o.optString("thumb")) { thumbBitmap(o.optString("thumb")) }
         Box(Modifier.size(size * .8f).clip(CircleShape).background(Brush.linearGradient(listOf(Raw.leaf300, Raw.leaf500), Offset.Zero, Offset.Infinite)), Alignment.Center) {
-            T(o.optString("nameAr").trim().firstOrNull()?.toString() ?: "؟", size = (size.value * .34f).sp, weight = FontWeight.Bold, color = Raw.pine950)
+            if (th != null) androidx.compose.foundation.Image(th, null, Modifier.matchParentSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+            else T(o.optString("nameAr").trim().firstOrNull()?.toString() ?: "؟", size = (size.value * .34f).sp, weight = FontWeight.Bold, color = Raw.pine950)
         }
         if (showPct) Box(Modifier.align(Alignment.BottomCenter).offset(y = 4.dp).clip(CircleShape).background(P.card).border(1.dp, P.line, CircleShape).padding(horizontal = 6.dp)) {
             T("$pct%", size = 10.sp, weight = FontWeight.SemiBold, color = P.ink2, num = true)
@@ -227,6 +229,7 @@ private fun OrphanProfile(app: AppState, caps: Caps, id: String) {
             else fu.take(6).forEach { f -> FuRow(app, f, fu.first() === f, fu.take(6).last() === f, showName = false) }
         }
         if (addFu) FollowupSheet(app, id) { addFu = false }
+        MediaSection(app, caps, o)
         KvCard("doc", "بيانات إضافية", listOf("مكان الولادة" to o.optString("birthPlace").ifEmpty { "—" }, "اسم الأم" to o.optString("motherName").ifEmpty { "—" }, "هوية الأم" to app.cloud.repo.open("orphans", "motherNid", o).ifEmpty { "—" },
             "رقم القائمة" to o.optString("listNo").ifEmpty { "—" }, "نبذة عن المعاناة" to o.optString("story").ifEmpty { "—" }, "الاحتياجات" to o.optString("needs").ifEmpty { "—" }), wide = setOf("نبذة عن المعاناة", "الاحتياجات"))
         if (caps.can("audit.read")) {

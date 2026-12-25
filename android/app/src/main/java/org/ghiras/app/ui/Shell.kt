@@ -42,6 +42,7 @@ class AppState(val cloud: Cloud, initialDark: Boolean, val saveDark: (Boolean) -
     var sub by mutableStateOf<String?>(null)
     var more by mutableStateOf(false)
     var me by mutableStateOf(false)
+    var locked by mutableStateOf(false)
     val toast = Toaster()
     fun toggleDark() { dark = !dark; saveDark(dark) }
     fun go(id: String, sub: String? = null) { route = id; this.sub = sub; more = false; me = false }
@@ -54,7 +55,7 @@ fun GhirasRoot(app: AppState) {
         CompositionLocalProvider(LocalToast provides app.toast) {
             Box(Modifier.fillMaxSize().ambient()) {
                 AnimatedContent(user, transitionSpec = { fadeIn(tween(450)) togetherWith fadeOut(tween(300)) }, contentKey = { it == null }, label = "gate") { u ->
-                    if (u == null) Gate(app) else Main(app, u)
+                    when { u == null -> Gate(app); u.must -> ForcePassword(app); app.locked -> LockScreen(app); else -> Main(app, u) }
                 }
                 ToastHost(app.toast, if (user == null) 24.dp else 66.dp + 32.dp)
             }
@@ -85,6 +86,11 @@ private fun Main(app: AppState, u: User) {
                     "staff" -> StaffScreen(app, caps)
                     "projects" -> ProjectsScreen(app, caps)
                     "reports" -> ReportsScreen(app, caps)
+                    "accounts" -> AccountsScreen(app, caps)
+                    "requests" -> RequestsScreen(app, caps)
+                    "registration" -> RegistrationScreen(app, caps)
+                    "backup" -> BackupScreen(app, caps)
+                    "settings" -> SettingsScreen(app, caps)
                     else -> Pending(ROUTES.first { it.id == id })
                 }
             }
@@ -207,14 +213,16 @@ private fun ContactCard() {
 // ── ورقة «حسابي» ──
 @Composable
 private fun MeSheet(app: AppState, u: User, caps: Caps) {
-    val p = P; val scope = rememberCoroutineScope()
+    val p = P; val scope = rememberCoroutineScope(); var pw by remember { mutableStateOf(false) }
+    if (pw) PasswordSheet(app) { pw = false }
     Row(Modifier.padding(top = 4.dp, bottom = 18.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
         Avatar(u.name, u.role, 64.dp)
         Column { T(u.name, size = F.f500, weight = FontWeight.SemiBold); Row { T("@${u.username}", color = p.ink2, num = true); T(" · ${ROLE_LABEL[u.role] ?: ""}", color = p.ink2) } }
     }
     ListBox {
         if (caps.can("app.settings")) RowItem("الإعدادات", "settings", "الحساب والمزامنة والقوالب", onClick = { app.go("settings") })
-        RowItem("مزامنة الآن", "refresh", divider = caps.can("app.settings"), onClick = { scope.launch { runCatching { app.cloud.sync() }.onFailure { app.toast.show(it.message ?: "تعذّرت المزامنة", "error") } } })
+        RowItem("تغيير كلمة المرور", "key", divider = caps.can("app.settings"), onClick = { pw = true })
+        RowItem("مزامنة الآن", "refresh", divider = true, onClick = { scope.launch { runCatching { app.cloud.sync() }.onFailure { app.toast.show(it.message ?: "تعذّرت المزامنة", "error") } } })
         RowItem("تسجيل الخروج", "logout", divider = true, onClick = { app.me = false; app.cloud.logout(false) })
     }
 }
