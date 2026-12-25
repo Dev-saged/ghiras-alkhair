@@ -53,6 +53,7 @@ JS(~1124-7350): ثوابت1126·أدوات1152·إشارات1188·حالة1209·
 
 - v3 (فرع feature/v3-native): تطبيق أصلي Compose يطابق الموقع: `ui/Theme.kt` رموز الموقع محوّلة sRGB + سلم الخط المرن + `webShape`، `ui/WebIconData.kt` مولّد من رموز i-* (لا يُعدَّل يدوياً)، `ui/Components.kt`، `ui/Shell.kt`، `ui/Gate.kt`، `ui/Dashboard.kt`، `ui/Model.kt`. جرد المطابقة `docs/native-parity.md`. نسخة معاينة `assemblePreview` بمعرّف `.preview`.
 - v3 البيانات والأقسام: `data/Repo.kt` (حفظ/حذف بتشفير الحقول الحساسة والفهرس الأعمى وHLC والسجل)، `data/Orphans.kt` (مخطط اليتيم)، `data/Finance.kt` (العملة الأساس، أسعار الصرف المؤرّخة، المراجعات الشهرية)، `data/Ledger.kt` (المتبرعون، المصروفات، المساعدات)؛ الشاشات `ui/Orphans.kt` `ui/Finance.kt` `ui/Ledger.kt`.
+- v3 (3.0.0) أقسام إضافية: `data/Team.kt` `ui/Team.kt` (متابعات/موظفون/مشاريع)، `data/Analytics.kt` (محرك التحليلات + QueryParser العربي) `ui/Reports.kt`، `core/Docs.kt` (PDF/Excel أصلي)، `data/Accounts.kt` `data/Admin.kt` `ui/Admin.kt` (حسابات/طلبات/تسجيل ECDH/سلة/إعدادات/قفل)، `data/Media.kt` `ui/MediaUi.kt` (R2)، `data/Portal.kt` `ui/Portal.kt` (selfSubs)، `data/RegPortal.kt` `ui/RegFlow.kt` (التسجيل العام).
 - v3 اختبارات: `RepoTest` `OrphansTest` `FinanceTest` `LedgerTest` + لقطات `ScreenshotTest` (65 اختباراً)؛ تكامل الويب↔الأصلي `backend/tests/android.e2e.mjs`.
 
 ## Solved bugs (never reintroduce)
