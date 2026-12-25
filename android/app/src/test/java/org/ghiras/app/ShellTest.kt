@@ -1,7 +1,6 @@
 package org.ghiras.app
 
 import android.os.Looper
-import android.view.View
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -24,14 +23,6 @@ class LockPolicyTest {
     @Test fun startWithoutStopDoesNotLock() { val p = policy(); p.load(true); p.unlocked(); t += 9_999_999; p.onStart(); assertFalse(p.locked) }
     @Test fun disablingClearsLock() { val p = policy(); p.load(true); assertTrue(p.locked); p.setEnabled(false); assertFalse(p.locked) }
     @Test fun enablingDoesNotLockImmediately() { val p = policy(); p.load(false); p.setEnabled(true); assertFalse(p.locked) }
-}
-
-class ShellDocTest {
-    @Test fun liveNeedsBridge() {
-        val pad = "x".repeat(20_000)
-        assertTrue(Shell.usable("$pad globalThis.GhirasNative".toByteArray()))
-        assertFalse(Shell.usable(pad.toByteArray())); assertFalse(Shell.usable("GhirasNative".toByteArray())); assertFalse(Shell.usable(null))
-    }
 }
 
 class IncomingTest {
@@ -59,17 +50,8 @@ class MainActivityTest {
         c.recreate(); shadowOf(Looper.getMainLooper()).idle()
         assertFalse(c.get().isFinishing); assertFalse((c.get().application as App).lock.locked)
     }
-    @Test fun lockedStateKeepsAppOpen() {
-        val c = Robolectric.buildActivity(MainActivity::class.java).setup(); val app = c.get().application as App
-        app.lock.load(true)
-        c.pause().stop().start().resume(); shadowOf(Looper.getMainLooper()).idle()
-        assertFalse(c.get().isFinishing)
-        app.setLock(false); c.pause().resume()
-        assertFalse(app.lock.locked)
-    }
-    @Test fun loadsSiteInWebView() {
+    @Test fun startsAtGateWithoutSession() {
         val a = Robolectric.buildActivity(MainActivity::class.java).setup().get()
-        assertEquals(org.ghiras.app.Config.SITE, shadowOf(a.web).lastLoadedUrl)
-        assertEquals(View.VISIBLE, a.web.visibility)
+        assertNull(a.state.cloud.user.value); assertEquals("dashboard", a.state.route)
     }
 }
