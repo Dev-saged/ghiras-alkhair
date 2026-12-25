@@ -76,7 +76,7 @@ private fun Main(app: AppState, u: User) {
             Topbar(app, u, route.title)
             AnimatedContent(route.id, transitionSpec = { (fadeIn(tween(350)) + slideInVertically(tween(450, easing = EaseExpo)) { it / 40 }) togetherWith fadeOut(tween(200)) }, label = "route") { id ->
                 when (id) {
-                    "dashboard" -> Dashboard(app, u, caps)
+                    "dashboard" -> if (u.role == "orphan") OrphanPortal(app, u, caps) else Dashboard(app, u, caps)
                     "orphans" -> OrphansScreen(app, caps)
                     "sponsorships" -> SponsorshipsScreen(app, caps)
                     "donors" -> DonorsScreen(app, caps)

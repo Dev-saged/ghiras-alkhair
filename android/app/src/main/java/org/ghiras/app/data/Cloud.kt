@@ -126,7 +126,7 @@ class Cloud(private val ctx: Context, private val ep: Endpoints = Endpoints(), p
     }
     val outdated get() = minV.isNotEmpty() && Text.verCmp(BuildConfig.VERSION_NAME, minV) < 0
     // نفس CLOUD_PULL في الموقع؛ ما لا تسمح به قواعد الدور يُتجاوز دون إيقاف البقية
-    private fun pullColls(u: User): List<String> = if (!u.staff) emptyList() else listOf("settings", "currencies", "fxRates", "aidTypes", "letterheads", "programs", "tags", "donors", "users", "orphans", "changeRequests", "regCodes", "regRequests", "staff", "staffPay", "projects", "expenses", "audit", "mediaIdx")
+    private fun pullColls(u: User): List<String> = if (!u.staff) emptyList() else listOf("settings", "currencies", "fxRates", "aidTypes", "letterheads", "programs", "tags", "donors", "users", "orphans", "changeRequests", "regCodes", "regRequests", "selfSubs", "staff", "staffPay", "projects", "expenses", "audit", "mediaIdx")
     fun lastUsername() = store.kv("lastUser") ?: ""
     private fun pull(pd: JSONObject?): Int {
         val u = user.value ?: return 0; val cnt = pd?.optJSONObject("fields")?.keys()?.asSequence()?.associateWith { fv(pd, it)?.toString() } ?: emptyMap()
@@ -159,6 +159,7 @@ class Cloud(private val ctx: Context, private val ep: Endpoints = Endpoints(), p
         if (fv(d, "del") == true) return if (store.delete(if (coll == "mediaIdx") "media" else coll, id, fv(d, "h")?.toString() ?: "")) { if (coll == "mediaIdx") mediaFile(id).delete(); 1 } else 0
         if (coll == "orphans") return applyBundle(id, d)
         if (coll == "mediaIdx") return applyMedia(d)
+        if (coll == "selfSubs") return runCatching { JSONObject(fv(d, "d")?.toString() ?: "") }.getOrNull()?.let { portal.applySub(it, fv(d, "ts")?.toString()) } ?: 0
         val v = runCatching { JSONObject(fv(d, "d")?.toString() ?: "") }.getOrNull() ?: return 0
         clock.recv(v.optString("_hlc")); return if (store.put(coll, v)) 1 else 0
     }
@@ -216,6 +217,7 @@ class Cloud(private val ctx: Context, private val ep: Endpoints = Endpoints(), p
         for (e in q) {
             if (!Text.canPush(u.role, e.store, e.id)) continue
             if (e.store == "media") { pushMedia(e, w, cnt); continue }
+            if (e.store == "selfSubs") { portal.sub(e.id)?.let { sb -> w.put(JSONObject().put("update", JSONObject().put("name", dname("selfSubs", e.id)).put("fields", JSONObject().put("d", sv(sb.toString())).put("h", sv(sb.optString("_hlc"))).put("oid", sv(e.id)))).put("updateTransforms", tsXform)); cnt["selfSubs"] = (cnt["selfSubs"] ?: 0) + 1 }; continue }
             if (e.store == "orphans" || e.store == "guardians" || e.store in Repo.KIDS) { if (e.oid.isNotEmpty()) byOid.getOrPut(e.oid) { mutableListOf() }.add(e); continue }
             if (e.store !in Repo.FLAT) continue
             val r = if (e.op == "del") null else store.get(e.store, e.id)
@@ -284,6 +286,7 @@ class Cloud(private val ctx: Context, private val ep: Endpoints = Endpoints(), p
     val accounts by lazy { Accounts(this) }
     val media by lazy { Media(this) }
     val admin by lazy { Admin(this) }
+    val portal by lazy { Portal(this) }
     internal val endpoint get() = ep
 
     // ── الكتابة المحلية (مثل Finance.addAid في الويب) ──

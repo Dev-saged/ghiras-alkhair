@@ -59,6 +59,20 @@ class AdminTest {
         val r = JSONObject().put("id", "r1").put("code", "H1").put("env", JSONObject().put("kid", kid).put("e", JSONObject().put("x", b64(ep.w.affineX)).put("y", b64(ep.w.affineY))).put("p", Crypto.b64u(iv + ct)))
         assertEquals("سارة", c.admin.payload(r).getString("nameAr"))
     }
+    @Test fun portalSelfSaveAndStaffApply() {
+        val staff = cloud("admin"); val id = orphan(staff, "21", mapOf("nameAr" to "سارة"))
+        val o = staff.store.get("orphans", id)!!
+        val kid = cloud("orphan"); kid.offlineSession(User("o1", "or21@ghras.ps", "سارة", "orphan", id), ByteArray(32) { i -> i.toByte() })
+        kid.store.put("orphans", JSONObject(o.toString()), force = true)
+        val saved = kid.portal.selfSave(mapOf("contactPhone" to "0597777777", "residence" to "المواصي"), mapOf("guardianNid" to "401234570"), false)
+        assertEquals("970597777777", saved.getString("contactPhone")); assertEquals(1, saved.getInt("gnid")); assertTrue(kid.store.outbox().any { it.store == "selfSubs" })
+        val sub = kid.portal.sub(id)!!
+        assertEquals(1, staff.portal.applySub(sub, java.time.Instant.now().toString()))
+        val after = staff.store.get("orphans", id)!!
+        assertEquals("970597777777", after.getString("contactPhone")); assertEquals("المواصي", after.getString("residence")); assertEquals(sub.getString("_hlc"), after.getString("selfHlc"))
+        assertEquals(0, staff.portal.applySub(sub, java.time.Instant.now().toString()))
+        val r = kid.portal.request("unlock", "", "نريد تحديث العنوان"); assertEquals("pending", r.getString("status"))
+    }
     @Test fun mediaEncryptedRoundTrip() {
         val c = cloud("admin"); val id = orphan(c, "11"); val bytes = ByteArray(5000) { (it % 251).toByte() }
         val m = c.media.put(id, "birthCert", bytes, 10, 10)
