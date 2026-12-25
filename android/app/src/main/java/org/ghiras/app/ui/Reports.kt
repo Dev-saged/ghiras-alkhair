@@ -97,7 +97,7 @@ fun ReportsScreen(app: AppState, caps: Caps) {
                     listOf(Sec("الاستلام الشهري", listOf(Col("الشهر", .4f), Col("المستلم", .35f, true), Col("العدد", .25f, true)), st.series.map { listOf(monthName(it.first), it.second, it.third) }),
                         Sec("حسب المنطقة", listOf(Col("المنطقة", .6f), Col("الأيتام", .4f, true)), st.byRegion.map { listOf(it.first, it.second) }),
                         Sec("حسب المتبرع", listOf(Col("المتبرع", .6f), Col("المستلم", .4f, true)), st.byDonor.map { listOf(it.first, it.second) })), "stats-${R.to}") } }
-                item { Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { MiniStat("الأيتام", nf(st.orphans), "${nf(st.spon)} مكفول", Modifier.weight(1f)); MiniStat("المستلم", money(st.recv.base, B), "${nf(st.by["received"] ?: 0)} كفالة", Modifier.weight(1f), p.ok); MiniStat("المساعدات", nf(st.aidCount), if (st.aidT.base > 0) money(st.aidT.base, B) else "", Modifier.weight(1f), p.info) } }
+                item { Row(Modifier.height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(8.dp)) { MiniStat("الأيتام", nf(st.orphans), "${nf(st.spon)} مكفول", Modifier.weight(1f)); MiniStat("المستلم", money(st.recv.base, B), "${nf(st.by["received"] ?: 0)} كفالة", Modifier.weight(1f), p.ok); MiniStat("المساعدات", nf(st.aidCount), if (st.aidT.base > 0) money(st.aidT.base, B) else "", Modifier.weight(1f), p.info) } }
                 if (s.fin) item { SecCardO("reports", "الاستلام الشهري", per) { Bars(st.series.map { it.first to it.second }) } }
                 item { SecCardO("orphans", "الأيتام حسب الحالة", "") { HBars(st.byStatus) } }
                 item { SecCardO("globe", "حسب المنطقة", "") { HBars(st.byRegion) } }
@@ -143,7 +143,7 @@ fun ReportsScreen(app: AppState, caps: Caps) {
                             stt.rows.map { (m, r, _) -> listOf(monthName(m), spLabel(r?.let { Finance.status(it.optString("status")) } ?: ""), r?.optDouble("amount"), r?.optString("currency"), r?.optString("receivedDate").orEmpty()) }),
                             Sec("المساعدات", listOf(Col("التاريخ", .25f, ltr = true), Col("النوع", .45f), Col("الكمية", .3f, true)), stt.aid.map { listOf(it.optString("date"), it.optString("typeName"), it.optDouble("qty").takeIf { q -> !q.isNaN() }) })),
                         "statement-OR${stt.o.optString("code")}") } }
-                    item { Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { MiniStat("المستلم", money(stt.recv.base, B), "", Modifier.weight(1f), p.ok); MiniStat("بلا استلام", nf(stt.missed), "شهر", Modifier.weight(1f), p.danger); MiniStat("المساعدات", nf(stt.aid.size), "", Modifier.weight(1f), p.info) } }
+                    item { Row(Modifier.height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(8.dp)) { MiniStat("المستلم", money(stt.recv.base, B), "", Modifier.weight(1f), p.ok); MiniStat("بلا استلام", nf(stt.missed), "شهر", Modifier.weight(1f), p.danger); MiniStat("المساعدات", nf(stt.aid.size), "", Modifier.weight(1f), p.info) } }
                     items(stt.rows.reversed(), key = { it.first }) { (m, r, e) -> val k = r?.let { Finance.status(it.optString("status")) }
                         ListRow(m == stt.rows.last().first, m == stt.rows.first().first, null) {
                             Column(Modifier.weight(1f)) { T(monthName(m), weight = FontWeight.Medium); T(r?.optString("receivedDate")?.ifEmpty { null } ?: e?.let { "المتوقع ${money(it.amount, it.currency)}" } ?: "—", size = F.f100, color = p.ink2) }
@@ -156,7 +156,7 @@ fun ReportsScreen(app: AppState, caps: Caps) {
                         listOf(Sec("الكفالات", listOf(Col("الشهر", .2f), Col("اليتيم", .32f), Col("الحالة", .16f), Col("المبلغ", .18f, true), Col("العملة", .14f)),
                             ds.sp.map { listOf(monthName(it.optString("month")), s.oById[it.optString("orphanId")]?.optString("nameAr") ?: "OR" + it.optString("orphanCode"), spLabel(Finance.status(it.optString("status"))), it.optDouble("amount"), it.optString("currency")) })),
                         "donor-${ds.d.optString("name").take(20)}") } }
-                    item { Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { MiniStat("الأيتام", nf(ds.kids.size), "", Modifier.weight(1f)); MiniStat("المستلم", money(ds.recv.base, B), "${nf(ds.sp.size)} كفالة", Modifier.weight(1f), p.ok) } }
+                    item { Row(Modifier.height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(8.dp)) { MiniStat("الأيتام", nf(ds.kids.size), "", Modifier.weight(1f)); MiniStat("المستلم", money(ds.recv.base, B), "${nf(ds.sp.size)} كفالة", Modifier.weight(1f), p.ok) } }
                     items(ds.sp.reversed(), key = { it.optString("id") }) { r -> ListRow(r === ds.sp.last(), r === ds.sp.first(), null) {
                         Column(Modifier.weight(1f)) { T(s.oById[r.optString("orphanId")]?.optString("nameAr") ?: "—", weight = FontWeight.Medium); T(monthName(r.optString("month")), size = F.f100, color = p.ink2) }
                         T(money(r.optDouble("amount"), r.optString("currency")), weight = FontWeight.SemiBold, num = true); Chip(spLabel(Finance.status(r.optString("status"))), minH = 24.dp) } }

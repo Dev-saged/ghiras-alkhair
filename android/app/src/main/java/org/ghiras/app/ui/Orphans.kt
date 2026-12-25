@@ -101,7 +101,7 @@ private fun OrphansList(app: AppState, caps: Caps) {
         item {
             Column(Modifier.rise(0), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                    Column { T("الأيتام", size = F.f600, weight = FontWeight.SemiBold, lineHeight = F.f600 * 1.2f); T("${nf(all?.size ?: 0)} ملف · ${nf(incomplete)} غير مكتمل", size = F.f200, color = p.ink2) }
+                    T("${nf(all?.size ?: 0)} ملف · ${nf(incomplete)} غير مكتمل", size = F.f300, color = p.ink2)
                     if (caps.can("orphans.write")) Btn("يتيم جديد", { app.sub = "new" }, icon = "plus", small = true)
                 }
                 Column(Modifier.fillMaxWidth().webSurface(webShape(22.dp, 6.dp)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -196,7 +196,7 @@ private fun OrphanProfile(app: AppState, caps: Caps, id: String) {
                 if (caps.can("orphans.write")) Btn("تعديل", { app.sub = "e:$id" }, icon = "edit", small = true)
                 if (caps.can("orphans.delete")) SquareBtn("trash", { confirmDel = true }, "حذف الملف", tint = p.danger)
             }
-            if (miss.isNotEmpty()) T("ناقص لاكتمال الملف: " + miss.joinToString("، ") { OrphanSchema.OF[it]?.l ?: it }, size = F.f200, color = p.warn, align = TextAlign.Center)
+            if (miss.isNotEmpty()) Row(Modifier.clip(RoundedCornerShape(14.dp)).background(p.warn.copy(.1f)).padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) { Ic("alert", 16.dp, p.warn); T("${nf(miss.size)} ${if (miss.size in 3..10) "حقول ناقصة" else "حقلاً ناقصاً"} · أولها ${OrphanSchema.OF[miss.first()]?.l ?: miss.first()}", size = F.f200, color = p.ink) }
         }
         // الأشهر (آخر 6)
         if (caps.can("finance.read")) SecCardO("calendar", "الأشهر", "الأحدث أولاً") {
@@ -339,7 +339,7 @@ private fun OrphanForm(app: AppState, caps: Caps, id: String?) {
         Row(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(start = 12.dp, end = 12.dp, bottom = 86.dp).fillMaxWidth().webShadow(shape, *shadow2()).clip(shape).background(p.glassStrong).border(1.dp, p.line, shape).padding(10.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Column(Modifier.weight(1f)) {
-                T("اكتمال الملف $pct%", weight = FontWeight.SemiBold, num = true)
+                T("اكتمال الملف ${ltr("$pct%")}", weight = FontWeight.SemiBold)
                 T(if (miss.isEmpty()) "كل البيانات المطلوبة مكتملة" else "ناقص: " + miss.take(3).joinToString("، ") { OrphanSchema.OF[it]?.l ?: it } + if (miss.size > 3) "…" else "", size = F.f100, color = p.ink2, maxLines = 1)
             }
             Btn("إلغاء", { app.sub = id?.let { "o:$it" } }, kind = BtnKind.Line, small = true)

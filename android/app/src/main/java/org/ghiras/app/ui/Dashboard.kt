@@ -68,8 +68,9 @@ fun loadBoard(app: AppState, caps: Caps): Board {
 }
 
 // رموز العملات المدمجة في الويب (CUR_DEFAULTS)؛ الرمز يُقبل كما هو
+fun ltr(s: String) = if (s.isEmpty()) s else "\u2066$s\u2069"
 val CUR_SYM = mapOf("USD" to "$", "ILS" to "₪", "EUR" to "€", "JOD" to "د.أ", "GBP" to "£")
-fun money(v: Double, c: String): String { val sym = CUR_SYM[c] ?: c; val s = java.text.DecimalFormat("#,##0.##", java.text.DecimalFormatSymbols(java.util.Locale.US)).format(v); return if (sym in setOf("$", "€", "£")) "$sym$s" else "$s $sym" }
+fun money(v: Double, c: String): String { val sym = CUR_SYM[c] ?: c; val s = java.text.DecimalFormat("#,##0.##", java.text.DecimalFormatSymbols(java.util.Locale.US)).format(v); return "\u2066" + (if (sym in setOf("$", "€", "£")) "$sym$s" else "$s $sym") + "\u2069" }
 
 @Composable
 fun Dashboard(app: AppState, u: User, caps: Caps) {

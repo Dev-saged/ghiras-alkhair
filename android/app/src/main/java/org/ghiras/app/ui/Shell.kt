@@ -107,7 +107,8 @@ private fun Main(app: AppState, u: User) {
 private fun Topbar(app: AppState, u: User, title: String) {
     val p = P; val st by app.cloud.state.collectAsState()
     Row(Modifier.fillMaxWidth().statusBarsPadding().heightIn(min = 64.dp).padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Mark(36.dp)
+        val sub = app.sub
+        if (sub != null || app.route != "dashboard") Box(Modifier.graphicsLayer { rotationZ = 180f }) { SquareBtn("chev", { if (sub != null) app.sub = if (sub.startsWith("e:")) "o:" + sub.removePrefix("e:") else null else app.go("dashboard") }, "رجوع") } else Mark(36.dp)
         Column(Modifier.weight(1f)) {
             T(org.ghiras.app.Config.NAME, size = F.f100, weight = FontWeight.Medium, color = p.ink2, lineHeight = F.f100 * 1.15f)
             T(title, size = F.f500, weight = FontWeight.SemiBold, maxLines = 1, lineHeight = F.f500 * 1.15f)

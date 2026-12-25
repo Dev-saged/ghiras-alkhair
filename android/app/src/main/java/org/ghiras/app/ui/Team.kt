@@ -54,7 +54,7 @@ fun FuRow(app: AppState, f: JSONObject, first: Boolean, last: Boolean, showName:
         Box(Modifier.size(40.dp).clip(RoundedCornerShape(14.dp)).background((if (done) p.ok else if (late) p.danger else p.brand).copy(.12f)), Alignment.Center) { Ic(if (done) "check" else "followups", 20.dp, if (done) p.ok else if (late) p.danger else p.brandInk) }
         Column(Modifier.weight(1f)) {
             T(Team.label(Team.FU_TYPE, f.optString("type")).ifEmpty { "متابعة" } + if (showName && o != null) " — ${o.optString("nameAr")}" else "", weight = FontWeight.Medium, maxLines = 1)
-            T(listOf(f.optString("due"), if (late) "متأخرة" else "", f.optString("note")).filter { it.isNotEmpty() }.joinToString(" · "), size = F.f100, color = if (late) p.danger else p.ink2, maxLines = 2)
+            T(listOf(ltr(f.optString("due")), if (late) "متأخرة" else "", f.optString("note")).filter { it.isNotEmpty() }.joinToString(" · "), size = F.f100, color = if (late) p.danger else p.ink2, maxLines = 2)
         }
         if (!done && Regex("^\\d{9,15}$").matches(wa)) SquareBtn("wa", { openUrl(ctx, "https://wa.me/$wa?text=" + Uri.encode(Team.waMsg(f, o?.optString("nameAr").orEmpty(), o?.optString("gender").orEmpty()))) }, "مراسلة عبر واتساب")
         if (!done && app.cloud.user.value?.let { Caps(it.role).can("followups.write") } == true) SquareBtn("check", { run(scope, app, toast, "أُنجزت المتابعة", { app.cloud.team.doneFollowup(f.optString("id")) }) }, "تم")
@@ -63,14 +63,14 @@ fun FuRow(app: AppState, f: JSONObject, first: Boolean, last: Boolean, showName:
 
 @Composable
 fun FollowupsScreen(app: AppState, caps: Caps) {
-    val sync by app.cloud.state.collectAsState(); var tab by remember { mutableStateOf("next") }; var add by remember { mutableStateOf(false) }
+    val sync by app.cloud.state.collectAsState(); var tab by remember { mutableStateOf(if (app.cloud.team.followups("late").isNotEmpty()) "late" else "next") }; var add by remember { mutableStateOf(false) }
     val counts = remember(sync.rev) { listOf("late", "next", "done").associateWith { app.cloud.team.followups(it).size } }
     val rows = remember(sync.rev, tab) { app.cloud.team.followups(tab) }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 120.dp)) {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 SubHead("زيارات واتصالات دورية لأحوال الأيتام وأسرهم.") { if (caps.can("followups.write")) Btn("متابعة", { add = true }, icon = "plus", small = true) }
-                Tabs(listOf("late" to "متأخرة ${nf(counts["late"] ?: 0)}", "next" to "قادمة ${nf(counts["next"] ?: 0)}", "done" to "منجزة"), tab, { tab = it })
+                Tabs(listOf("late" to "متأخرة ${nf(counts["late"] ?: 0)}", "next" to "قادمة ${nf(counts["next"] ?: 0)}", "done" to "منجزة ${nf(counts["done"] ?: 0)}"), tab, { tab = it })
                 Spacer(Modifier.height(4.dp))
             }
         }
@@ -128,7 +128,7 @@ private fun StaffList(app: AppState, caps: Caps) {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 SubHead("فريق العمل ومكافآتهم الشهرية.") { if (caps.can("staff.write")) { Btn("صرف الشهر", { batch = true }, kind = BtnKind.Line, icon = "coins", small = true); Btn("موظف", { app.sub = "new" }, icon = "plus", small = true) } }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(Modifier.height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     MiniStat("على رأس العمل", nf(act.size), "من ${nf(ss.size)}", Modifier.weight(1f))
                     MiniStat("المكافآت الشهرية", money(act.sumOf { it.optDouble("reward", 0.0) }, "ILS"), "", Modifier.weight(1f))
                     MiniStat("صُرف هذا الشهر", money(t.base, fin.base), "${nf(paid.size)} من ${nf(act.size)}", Modifier.weight(1f), p.warn)
@@ -140,7 +140,7 @@ private fun StaffList(app: AppState, caps: Caps) {
         else items(ss, key = { it.optString("id") }) { s ->
             ListRow(ss.first() === s, ss.last() === s, { app.sub = "o:" + s.optString("id") }) {
                 Avatar(s.optString("name"), "officer", 44.dp)
-                Column(Modifier.weight(1f)) { T(s.optString("name"), weight = FontWeight.SemiBold, maxLines = 1); T(listOf(OrphanSchema.fmtPhone(s.optString("phone")), Team.label(Team.MARITAL, s.optString("marital")), s.optInt("family").takeIf { it > 0 }?.let { "$it أفراد" }.orEmpty()).filter { it.isNotEmpty() }.joinToString(" · "), size = F.f100, color = p.ink2, maxLines = 1) }
+                Column(Modifier.weight(1f)) { T(s.optString("name"), weight = FontWeight.SemiBold, maxLines = 1); T(listOf(ltr(OrphanSchema.fmtPhone(s.optString("phone"))), Team.label(Team.MARITAL, s.optString("marital")), s.optInt("family").takeIf { it > 0 }?.let { "$it أفراد" }.orEmpty()).filter { it.isNotEmpty() }.joinToString(" · "), size = F.f100, color = p.ink2, maxLines = 1) }
                 when { s.optInt("active", 1) == 0 -> Chip("موقوف", minH = 24.dp); s.optString("id") in paid -> Chip("صُرف", tone = Tone.Ok, minH = 24.dp); else -> Chip("لم يُصرف", tone = Tone.Warn, minH = 24.dp) }
             }
         }
@@ -151,10 +151,10 @@ private fun StaffList(app: AppState, caps: Caps) {
 @Composable
 fun MiniStat(label: String, value: String, sub: String, modifier: Modifier, tone: androidx.compose.ui.graphics.Color = P.brand) {
     val p = P
-    Column(modifier.webSurface(webShape(18.dp, 6.dp)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    Column(modifier.fillMaxHeight().webSurface(webShape(18.dp, 6.dp)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Box(Modifier.size(18.dp, 3.dp).clip(RoundedCornerShape(2.dp)).background(tone))
         T(label, size = F.f100, color = p.ink2, maxLines = 1); T(value, size = F.f400, weight = FontWeight.SemiBold, num = true, maxLines = 1)
-        if (sub.isNotEmpty()) T(sub, size = F.f100, color = p.ink3, maxLines = 1)
+        T(sub.ifEmpty { " " }, size = F.f100, color = p.ink3, maxLines = 1)
     }
 }
 
@@ -193,7 +193,7 @@ private fun StaffProfile(app: AppState, caps: Caps, id: String) {
                 if (caps.can("staff.delete")) SquareBtn("trash", { del = true }, "حذف")
             }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             MiniStat("المكافأة الشهرية", money(s.optDouble("reward", 0.0), "ILS"), "", Modifier.weight(1f))
             MiniStat("استلم في الفترة", money(T_.base, fin.base), "${nf(inR.size)} دفعة", Modifier.weight(1f), p.ok)
             MiniStat("كل ما استلمه", money(all.base, fin.base), "${nf(rows.size)} دفعة", Modifier.weight(1f), p.info)
@@ -294,7 +294,7 @@ private fun ProjectList(app: AppState, caps: Caps) {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 SubHead("المشاريع المنفذة وجهاتها الممولة ومستفيدوها.") { if (caps.can("projects.write")) Btn("مشروع", { app.sub = "new" }, icon = "plus", small = true) }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(Modifier.height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     MiniStat("المشاريع", nf(ps.size), "${nf(ps.sumOf { it.optInt("benCount") })} مستفيد", Modifier.weight(1f))
                     MiniStat("قيمة الاعتماد", money(A.base, fin.base), "", Modifier.weight(1f), p.info)
                     MiniStat("مبلغ التنفيذ", money(X.base, fin.base), "", Modifier.weight(1f), p.warn)
@@ -306,7 +306,7 @@ private fun ProjectList(app: AppState, caps: Caps) {
         else items(ps, key = { it.optString("id") }) { pr -> val d = Finance.r2(pr.optDouble("approved", 0.0) - pr.optDouble("exec", 0.0)); val c = pr.optString("currency", "USD")
             ListRow(ps.first() === pr, ps.last() === pr, { app.sub = "o:" + pr.optString("id") }) {
                 TypeIc("project")
-                Column(Modifier.weight(1f)) { T(pr.optString("name"), weight = FontWeight.SemiBold, maxLines = 1); T("${pr.optString("funder")} · ${pr.optString("date")} · ${nf(pr.optInt("benCount"))} مستفيد", size = F.f100, color = p.ink2, maxLines = 1) }
+                Column(Modifier.weight(1f)) { T(pr.optString("name"), weight = FontWeight.SemiBold, maxLines = 1); T("${pr.optString("funder")} · ${ltr(pr.optString("date"))} · ${nf(pr.optInt("benCount"))} مستفيد", size = F.f100, color = p.ink2, maxLines = 1) }
                 Column(horizontalAlignment = Alignment.End) { T(money(pr.optDouble("approved", 0.0), c), weight = FontWeight.SemiBold, num = true); T(if (d < 0) "تجاوز ${money(-d, c)}" else "متبقٍ ${money(d, c)}", size = F.f100, color = if (d < 0) p.danger else p.ink2, num = true) }
             }
         }
@@ -329,8 +329,8 @@ private fun ProjectProfile(app: AppState, caps: Caps, id: String) {
                 if (caps.can("projects.delete")) SquareBtn("trash", { del = true }, "حذف")
             }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { MiniStat("قيمة الاعتماد", money(ap, c), "", Modifier.weight(1f), p.info); MiniStat("مبلغ التنفيذ", money(ex, c), "", Modifier.weight(1f)) }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { MiniStat(if (d < 0) "تجاوز الاعتماد" else "المتبقي من الاعتماد", money(kotlin.math.abs(d), c), "", Modifier.weight(1f), if (d < 0) p.danger else p.warn); MiniStat("المستفيدون", nf(pr.optInt("benCount")), "", Modifier.weight(1f)) }
+        Row(Modifier.height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(8.dp)) { MiniStat("قيمة الاعتماد", money(ap, c), "", Modifier.weight(1f), p.info); MiniStat("مبلغ التنفيذ", money(ex, c), "", Modifier.weight(1f)) }
+        Row(Modifier.height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(8.dp)) { MiniStat(if (d < 0) "تجاوز الاعتماد" else "المتبقي من الاعتماد", money(kotlin.math.abs(d), c), "", Modifier.weight(1f), if (d < 0) p.danger else p.warn); MiniStat("المستفيدون", nf(pr.optInt("benCount")), "", Modifier.weight(1f)) }
         if (pr.optString("note").isNotEmpty()) KvCard("doc", "ملاحظات", listOf("" to pr.optString("note")), wide = setOf(""))
         pr.optJSONObject("bens")?.let { bn -> val head = bn.optJSONArray("head"); val rows = bn.optJSONArray("rows")
             SecCardO("sheet", "كشف المستفيدين", "${bn.optString("file")} · ${nf(bn.optInt("count"))}") {

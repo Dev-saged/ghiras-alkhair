@@ -41,7 +41,7 @@ class ScreenshotTest {
         val c = Cloud(ApplicationProvider.getApplicationContext(), Endpoints(worker = "http://127.0.0.1:9"), mem)
         val names = listOf("محمد أحمد", "سارة خالد", "علي سعيد", "ليان محمود", "يوسف عمر", "مريم حسن", "آدم ناصر", "جنى فادي")
         val m = LocalDate.now().toString().take(7); val pm = LocalDate.now().minusMonths(1).toString().take(7)
-        names.forEachIndexed { i, n -> c.store.put("orphans", j("id" to "o$i", "nameAr" to n, "code" to "${1001 + i}", "region" to "غزة", "status" to "active", "dob" to "2015-0${1 + i % 9}-04", "gender" to if (i % 2 == 1) "female" else "male", "lossType" to "father")) }
+        names.forEachIndexed { i, n -> c.store.put("orphans", j("id" to "o$i", "nameAr" to n, "code" to "${1001 + i}", "region" to "غزة", "status" to "active", "dob" to "2015-0${1 + i % 9}-04", "gender" to if (i % 2 == 1) "f" else "m", "lossType" to "father")) }
         for (i in 0..4) { c.store.put("orphanDonor", j("id" to "l$i", "orphanId" to "o$i", "donorId" to "d1", "active" to 1)); c.store.put("sponsorships", j("id" to "p$i", "orphanId" to "o$i", "month" to pm, "status" to "received", "amount" to 100, "currency" to "USD", "netBase" to 360, "rev" to 1)) }
         for (i in 0..2) c.store.put("sponsorships", j("id" to "c$i", "orphanId" to "o$i", "month" to m, "status" to "received", "amount" to 100, "currency" to "USD", "netBase" to 360, "rev" to 1))
         c.store.put("sponsorships", j("id" to "c3", "orphanId" to "o3", "month" to m, "status" to "pending", "amount" to 150, "currency" to "USD", "rev" to 2, "donorId" to "d1", "method" to "bank"))
@@ -103,6 +103,6 @@ class ScreenshotTallTest {
     }
     @Test fun ov() = full("n_full_ov", "ov", "لمحة اليوم")
     @Test fun reports() = full("n_full_reports", "reports", "الاستلام الشهري")
-    @Test fun followups() = full("n_full_followups", "followups", "منجزة")
+    @Test fun followups() = full("n_full_followups", "followups", "متابعة")
     @Test fun ovDark() = full("n_full_ov_dark", "ov", "لمحة اليوم", true)
 }

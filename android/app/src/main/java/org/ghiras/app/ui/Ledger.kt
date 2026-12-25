@@ -201,7 +201,7 @@ fun ExpensesScreen(app: AppState, caps: Caps) {
         else items(rows, key = { it.optString("id") }) { r -> val c = cats.firstOrNull { it.first == r.optString("cat") }
             ListRow(rows.first() === r, rows.last() === r, if (caps.can("expenses.write")) ({ edit = r }) else null) {
                 TypeIc(c?.third ?: "coins")
-                Column(Modifier.weight(1f)) { T(r.optString("desc"), weight = FontWeight.Medium, maxLines = 1); T(listOf(c?.second.orEmpty(), r.optString("date"), r.optString("payee")).filter { it.isNotEmpty() }.joinToString(" · "), size = F.f100, color = p.ink2, maxLines = 1, num = true) }
+                Column(Modifier.weight(1f)) { T(r.optString("desc"), weight = FontWeight.Medium, maxLines = 1); T(listOf(c?.second.orEmpty(), ltr(r.optString("date")), r.optString("payee")).filter { it.isNotEmpty() }.joinToString(" · "), size = F.f100, color = p.ink2, maxLines = 1, num = true) }
                 T(money(r.optDouble("amount"), r.optString("currency", "ILS")), weight = FontWeight.SemiBold, num = true)
             }
         }
@@ -258,7 +258,7 @@ fun AidScreen(app: AppState, caps: Caps) {
         else items(shown, key = { it.optString("id") }) { a -> val (nm, code) = names[a.optString("orphanId")] ?: ("—" to "")
             ListRow(shown.first() === a, shown.last() === a, { app.go("orphans", "o:" + a.optString("orphanId")) }) {
                 TypeIc("aid")
-                Column(Modifier.weight(1f)) { T(nm, weight = FontWeight.Medium, maxLines = 1); T(listOf(a.optString("typeName"), "OR$code", a.optString("date")).filter { it.isNotEmpty() }.joinToString(" · "), size = F.f100, color = p.ink2, num = true, maxLines = 1) }
+                Column(Modifier.weight(1f)) { T(nm, weight = FontWeight.Medium, maxLines = 1); T(listOf(a.optString("typeName"), ltr("OR$code"), ltr(a.optString("date"))).filter { it.isNotEmpty() }.joinToString(" · "), size = F.f100, color = p.ink2, num = true, maxLines = 1) }
                 val q = a.optDouble("qty"); if (!q.isNaN()) T("${plain(q)} ${a.optString("unit")}".trim(), size = F.f200, weight = FontWeight.Medium, num = true)
                 if (a.has("value") && !a.isNull("value")) T(money(a.optDouble("value"), a.optString("currency")), weight = FontWeight.SemiBold, num = true)
             }

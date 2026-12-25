@@ -16,7 +16,7 @@ const seed=await W.evaluate(async([pw,nid])=>{
   const o=await repo.save('orphans',{nameAr:'محمد أحمد',code:'4001',dob:'2015-03-04',gender:'m',lossType:'father',nid},{reason:'t'});
   const d=await repo.save('donors',{name:'كفيل',kind:'individual',active:1},{reason:'t'});await Finance.refresh();
   const m=monthKey();await Finance.record({orphanId:o.id,month:m,amount:100,currency:'USD',status:'received',receivedDate:m+'-05',donorId:d.id,fee:0});
-  const ty=(await repo.list('aidTypes'))[0];const a=await Finance.addAid({orphanId:o.id,typeId:ty.id,date:localDate(),qty:1});
+  const ty=(await repo.list('aidTypes')).find(t=>t.key!=='cash'&&!t.cash&&t.kind!=='cash')||(await repo.list('aidTypes'))[0];const a=await Finance.addAid({orphanId:o.id,typeId:ty.id,date:localDate(),qty:1});
   await Cloud.sync();await Cloud.sync();return{orphanId:o.id,webAidId:a.id};
 },[PW,NID]);
 const dir=mkdtempSync(tmpdir()+'/interop-'),cfgPath=dir+'/interop.json';
