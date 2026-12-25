@@ -39,6 +39,8 @@ fun Gate(app: AppState) {
     var pass by remember { mutableStateOf("") }
     var err by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
+    var reg by remember { mutableStateOf(false) }
+    if (reg) { RegFlow { reg = false }; return }
     val shake = remember { Animatable(0f) }
     val scope = rememberCoroutineScope(); val focus = LocalFocusManager.current; val toast = LocalToast.current
     fun submit() {
@@ -73,7 +75,7 @@ fun Gate(app: AppState) {
                 if (err.isNotEmpty()) T(err, size = F.f200, weight = FontWeight.Medium, color = P.danger)
                 Btn("دخول", ::submit, Modifier.fillMaxWidth(), icon = "lock", busy = busy)
             }
-            Btn("تسجيل يتيم جديد", { toast.show("التسجيل الجديد يُضاف في مرحلة لاحقة من التطبيق", "warn") }, Modifier.fillMaxWidth(), BtnKind.Line, icon = "idcard")
+            Btn("تسجيل يتيم جديد", { reg = true }, Modifier.fillMaxWidth(), BtnKind.Line, icon = "idcard")
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Row(Modifier.heightIn(min = 44.dp).pressable({ toast.show("تواصل مع مدير النظام لإعادة تعيين كلمة المرور", "warn") }, .96f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Ic("key", 18.dp, P.brandInk); T("نسيت كلمة المرور؟", size = F.f200, weight = FontWeight.Medium, color = P.brandInk)

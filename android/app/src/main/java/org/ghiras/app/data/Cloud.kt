@@ -205,7 +205,8 @@ class Cloud(private val ctx: Context, private val ep: Endpoints = Endpoints(), p
         cnt["mediaIdx"] = (cnt["mediaIdx"] ?: 0) + 1
     }
     // صور طلبات التسجيل المشفّرة بمفتاح التسجيل (تُحذف بعد البتّ)
-    internal fun regMedia(rid: String, kind: String): ByteArray? = getDoc("regMedia", "${rid}__$kind")?.optJSONObject("fields")?.optJSONObject("b")?.optString("stringValue")?.let { Crypto.unb64u(it) }
+    internal fun regMedia(rid: String, kind: String): ByteArray? { val b = getDoc("regMedia", "${rid}__$kind")?.optJSONObject("fields")?.optJSONObject("b") ?: return null
+        return b.optString("bytesValue").takeIf { it.isNotEmpty() }?.let { java.util.Base64.getMimeDecoder().decode(it) } ?: b.optString("stringValue").takeIf { it.isNotEmpty() }?.let { Crypto.unb64u(it) } }
     internal fun regMediaDrop(rid: String, kinds: List<String>) = runCatching { commit(JSONArray().apply { kinds.forEach { put(JSONObject().put("delete", dname("regMedia", "${rid}__$it"))) } }) }
 
     // ── الرفع ──

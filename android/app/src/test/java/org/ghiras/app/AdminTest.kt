@@ -73,6 +73,18 @@ class AdminTest {
         assertEquals(0, staff.portal.applySub(sub, java.time.Instant.now().toString()))
         val r = kid.portal.request("unlock", "", "نريد تحديث العنوان"); assertEquals("pending", r.getString("status"))
     }
+    @Test fun portalEnvelopeOpensOnTeamDevice() {
+        val c = cloud("admin")
+        val kpg = java.security.KeyPairGenerator.getInstance("EC").apply { initialize(java.security.spec.ECGenParameterSpec("secp256r1")) }; val okp = kpg.generateKeyPair()
+        fun b64(b: java.math.BigInteger) = Crypto.b64u(b.toByteArray().let { if (it.size > 32) it.copyOfRange(it.size - 32, it.size) else ByteArray(32 - it.size) + it })
+        val pub = okp.public as java.security.interfaces.ECPublicKey; val x = b64(pub.w.affineX); val y = b64(pub.w.affineY); val kid = Crypto.hex(Crypto.sha256("$x.$y".toByteArray())).take(12)
+        c.store.put("regCodes", JSONObject().put("code", "~key:$kid").put("kid", kid).put("pub", JSONObject().put("x", x).put("y", y)).put("priv", Crypto.enc(c.keys!!.aes, b64((okp.private as java.security.interfaces.ECPrivateKey).s), "regkey|$kid")).put("createdAt", 1), force = true)
+        val rp = org.ghiras.app.data.RegPortal(org.ghiras.app.data.Endpoints(worker = "http://127.0.0.1:9", org = "test-org"))
+        val (env, ph) = rp.envelope(JSONObject().put("nameAr", "مريم").put("nid", "401234562"), mapOf("portrait" to org.ghiras.app.data.RegPortal.Photo(byteArrayOf(1, 2, 3), 1, 1)), JSONObject().put("kid", kid).put("x", x).put("y", y), "ABCDEFGH")
+        val h = Crypto.hex(Crypto.sha256("reg|test-org|ABCDEFGH".toByteArray()))
+        val got = c.admin.payload(JSONObject().put("id", "r9").put("code", h).put("env", env))
+        assertEquals("مريم", got.getString("nameAr")); assertTrue(ph.getString("portrait").length > 10)
+    }
     @Test fun mediaEncryptedRoundTrip() {
         val c = cloud("admin"); val id = orphan(c, "11"); val bytes = ByteArray(5000) { (it % 251).toByte() }
         val m = c.media.put(id, "birthCert", bytes, 10, 10)
