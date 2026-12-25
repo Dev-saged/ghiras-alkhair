@@ -93,7 +93,7 @@ class ScreenshotTallTest {
     private fun full(name: String, tab: String, wait: String, dark: Boolean = false) {
         val dir = System.getenv("SHOTS_DIR").orEmpty(); assumeTrue(dir.isNotEmpty())
         val f = ScreenshotTest::class.java.getDeclaredMethod("seeded").apply { isAccessible = true }
-        val c = f.invoke(ScreenshotTest()) as Cloud; c.store.kv("cc.tab", tab); val st = AppState(c, dark) {}; c.user.value = User("u1", "admin", "ساجد", "admin", "")
+        val c = f.invoke(ScreenshotTest()) as Cloud; val st = AppState(c, dark) {}; if (tab != "ov") st.route = tab; c.user.value = User("u1", "admin", "ساجد", "admin", "")
         rule.setContent { GhirasRoot(st) }
         rule.waitUntil(10000) { rule.onAllNodesWithText(wait).fetchSemanticsNodes().isNotEmpty() }
         rule.mainClock.advanceTimeBy(3000); rule.waitForIdle()
@@ -102,7 +102,7 @@ class ScreenshotTallTest {
         File(dir).mkdirs(); File(dir, "$name.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
     @Test fun ov() = full("n_full_ov", "ov", "لمحة اليوم")
-    @Test fun an() = full("n_full_an", "an", "الاستلام الشهري")
-    @Test fun ac() = full("n_full_ac", "ac", "وصول سريع")
+    @Test fun reports() = full("n_full_reports", "reports", "الاستلام الشهري")
+    @Test fun followups() = full("n_full_followups", "followups", "منجزة")
     @Test fun ovDark() = full("n_full_ov_dark", "ov", "لمحة اليوم", true)
 }
