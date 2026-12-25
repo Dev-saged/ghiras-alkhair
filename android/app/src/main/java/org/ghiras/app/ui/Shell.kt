@@ -74,6 +74,7 @@ private fun Main(app: AppState, u: User) {
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
             Topbar(app, u, route.title)
+            UpdateBanner()
             AnimatedContent(route.id, transitionSpec = { (fadeIn(tween(350)) + slideInVertically(tween(450, easing = EaseExpo)) { it / 40 }) togetherWith fadeOut(tween(200)) }, label = "route") { id ->
                 when (id) {
                     "dashboard" -> if (u.role == "orphan") OrphanPortal(app, u, caps) else Dashboard(app, u, caps)
@@ -233,5 +234,18 @@ private fun Pending(r: Route) {
         TypeIc(r.icon, size = 64.dp)
         T(r.title, Modifier.padding(top = 16.dp), size = F.f500, weight = FontWeight.Medium)
         T("يُبنى هذا القسم في المرحلة التالية", color = P.ink2)
+    }
+}
+
+// لافتة تحديث RTL حين يُنشر إصدار أحدث في version.json (حقل android)
+@Composable
+private fun UpdateBanner() {
+    val p = P; val ctx = androidx.compose.ui.platform.LocalContext.current
+    val upd by produceState<Pair<String, String>?>(null) { value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { org.ghiras.app.data.Updates.check() } }
+    var hide by remember { mutableStateOf(false) }
+    val u = upd ?: return; if (hide) return
+    Row(Modifier.padding(horizontal = 16.dp, vertical = 6.dp).fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(p.brand.copy(.12f)).padding(start = 14.dp, end = 6.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Ic("download", 18.dp, p.brandInk); T("إصدار جديد ${u.first} متاح", Modifier.weight(1f), size = F.f200, weight = FontWeight.Medium)
+        Btn("تحديث", { openUrl(ctx, u.second) }, small = true); SquareBtn("x", { hide = true }, "إخفاء")
     }
 }

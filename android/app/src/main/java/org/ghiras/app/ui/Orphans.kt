@@ -229,6 +229,11 @@ private fun OrphanProfile(app: AppState, caps: Caps, id: String) {
             else fu.take(6).forEach { f -> FuRow(app, f, fu.first() === f, fu.take(6).last() === f, showName = false) }
         }
         if (addFu) FollowupSheet(app, id) { addFu = false }
+        ExportBar { val f = OrphanSchema.FIELDS.filter { !it.sens && !it.fin && o.optString(it.k).isNotEmpty() }
+            org.ghiras.app.core.Doc("بطاقة يتيم — ${o.optString("nameAr")}", "OR${o.optString("code")} · ${OrphanSchema.ageLabel(OrphanSchema.age(o.optString("dob")))}", "",
+                listOf("الحالة" to (OrphanSchema.OPTS["status"]?.firstOrNull { it.first == o.optString("status", "active") }?.second ?: "—"), "الاكتمال" to "${OrphanSchema.pct(o)}%", "المنطقة" to o.optString("region").ifEmpty { "—" }),
+                OrphanSchema.SECTIONS.mapNotNull { (k, t, _) -> f.filter { it.sec == k }.takeIf { it.isNotEmpty() }?.let { fs -> org.ghiras.app.core.Sec(t, listOf(org.ghiras.app.core.Col("البيان", .35f), org.ghiras.app.core.Col("القيمة", .65f)),
+                    fs.map { x -> listOf(x.l, OrphanSchema.OPTS[x.k]?.firstOrNull { it.first == o.optString(x.k) }?.second ?: o.optString(x.k)) }) } }, "orphan-OR${o.optString("code")}") }
         MediaSection(app, caps, o)
         KvCard("doc", "بيانات إضافية", listOf("مكان الولادة" to o.optString("birthPlace").ifEmpty { "—" }, "اسم الأم" to o.optString("motherName").ifEmpty { "—" }, "هوية الأم" to app.cloud.repo.open("orphans", "motherNid", o).ifEmpty { "—" },
             "رقم القائمة" to o.optString("listNo").ifEmpty { "—" }, "نبذة عن المعاناة" to o.optString("story").ifEmpty { "—" }, "الاحتياجات" to o.optString("needs").ifEmpty { "—" }), wide = setOf("نبذة عن المعاناة", "الاحتياجات"))

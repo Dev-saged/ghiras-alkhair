@@ -49,7 +49,7 @@ fun Gate(app: AppState) {
         busy = true; err = ""; focus.clearFocus()
         scope.launch {
             runCatching { withContext(Dispatchers.IO) { app.cloud.login(user, pass) } }
-                .onSuccess { scope.launch(Dispatchers.IO) { runCatching { app.cloud.sync() } } }
+                .onSuccess { app.cloud.store.kv("legacySeen", "1"); scope.launch(Dispatchers.IO) { runCatching { app.cloud.sync() } } }
                 .onFailure { err = it.message ?: "تعذّر الدخول"; shake.animateTo(0f, keyframes { durationMillis = 450; -8f at 90; 8f at 180; -8f at 270; 8f at 360 }) }
             busy = false
         }
@@ -65,6 +65,10 @@ fun Gate(app: AppState) {
                 Mark(52.dp)
                 Column { T(Config.NAME, size = F.f500, weight = FontWeight.SemiBold, lineHeight = F.f500 * 1.2f); T(Config.TAGLINE, size = F.f200, color = P.ink2) }
             }
+            val ctx = androidx.compose.ui.platform.LocalContext.current
+            val legacy = remember { java.io.File(ctx.applicationInfo.dataDir, "app_webview").exists() && app.cloud.store.kv("legacySeen") == null }
+            if (legacy) Row(Modifier.fillMaxWidth().clip(androidx.compose.foundation.shape.RoundedCornerShape(16.dp)).background(P.brand.copy(.1f)).padding(12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Ic("spark", 18.dp, P.brandInk); T("أصبح التطبيق أصلياً بالكامل وأسرع. سجّل دخولك مرة واحدة وتصلك بياناتك كلها من السحابة.", Modifier.weight(1f), size = F.f200) }
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 T("تسجيل الدخول", size = F.f600, weight = FontWeight.SemiBold, lineHeight = F.f600 * 1.3f)
                 T("أدخل بيانات حسابك للمتابعة.", size = F.f200, color = P.ink2)
