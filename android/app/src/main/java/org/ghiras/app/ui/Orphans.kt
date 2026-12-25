@@ -177,6 +177,7 @@ private fun OrphanProfile(app: AppState, caps: Caps, id: String) {
     val g = remember(o) { logic.guardian(o) }; val w = remember(sync.rev) { logic.currentWallet(id) }
     val aid = remember(sync.rev) { st.byOrphan("aid", id).sortedByDescending { it.optString("date") } }
     val fu = remember(sync.rev) { st.byOrphan("followups", id).sortedBy { it.optString("due") } }
+    var addFu by remember { mutableStateOf(false) }
     val months = remember(sync.rev) { st.byOrphan("sponsorships", id).groupBy { it.optString("month") }.mapValues { (_, v) -> v.maxBy { it.optLong("rev") } } }
     val donor = o.optString("donorId").takeIf { it.isNotEmpty() }?.let { st.get("donors", it) }
     val miss = OrphanSchema.missing(o); var confirmDel by remember { mutableStateOf(false) }; var aidOpen by remember { mutableStateOf(false) }
@@ -221,10 +222,11 @@ private fun OrphanProfile(app: AppState, caps: Caps, id: String) {
             if (aid.isEmpty()) T("لا مساعدات مسجلة.", color = p.ink2)
             else ListBox { aid.take(8).forEachIndexed { i, x -> RowItem(x.optString("typeName").ifEmpty { "—" }, "aid", listOf(x.optString("date"), x.optDouble("qty", 0.0).takeIf { it > 0 }?.let { "${it.toInt()} ${x.optString("unit")}" }.orEmpty()).filter { it.isNotEmpty() }.joinToString(" · "), divider = i > 0) } }
         }
-        if (caps.can("followups.read")) SecCardO("followups", "المتابعات", "${nf(fu.size)}") {
+        if (caps.can("followups.read")) SecCardO("followups", "المتابعات", "${nf(fu.size)}", if (caps.can("followups.write")) "متابعة" to { addFu = true } else null) {
             if (fu.isEmpty()) T("لا متابعات مسجلة.", color = p.ink2)
-            else ListBox { fu.take(6).forEachIndexed { i, f -> RowItem(f.optString("title").ifEmpty { "متابعة" }, "calendar", f.optString("due"), divider = i > 0, trailing = { Chip(if (f.optString("status") == "done") "منجزة" else if (f.optString("due") < LocalDate.now().toString()) "متأخرة" else "قادمة", tone = if (f.optString("status") == "done") Tone.Ok else if (f.optString("due") < LocalDate.now().toString()) Tone.Bad else Tone.Warn, minH = 26.dp) }) } }
+            else fu.take(6).forEach { f -> FuRow(app, f, fu.first() === f, fu.take(6).last() === f, showName = false) }
         }
+        if (addFu) FollowupSheet(app, id) { addFu = false }
         KvCard("doc", "بيانات إضافية", listOf("مكان الولادة" to o.optString("birthPlace").ifEmpty { "—" }, "اسم الأم" to o.optString("motherName").ifEmpty { "—" }, "هوية الأم" to app.cloud.repo.open("orphans", "motherNid", o).ifEmpty { "—" },
             "رقم القائمة" to o.optString("listNo").ifEmpty { "—" }, "نبذة عن المعاناة" to o.optString("story").ifEmpty { "—" }, "الاحتياجات" to o.optString("needs").ifEmpty { "—" }), wide = setOf("نبذة عن المعاناة", "الاحتياجات"))
         if (caps.can("audit.read")) {

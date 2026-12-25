@@ -81,6 +81,9 @@ private fun Main(app: AppState, u: User) {
                     "donors" -> DonorsScreen(app, caps)
                     "expenses" -> ExpensesScreen(app, caps)
                     "aid" -> AidScreen(app, caps)
+                    "followups" -> FollowupsScreen(app, caps)
+                    "staff" -> StaffScreen(app, caps)
+                    "projects" -> ProjectsScreen(app, caps)
                     else -> Pending(ROUTES.first { it.id == id })
                 }
             }
