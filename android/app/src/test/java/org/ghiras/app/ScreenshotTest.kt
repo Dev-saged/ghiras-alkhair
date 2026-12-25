@@ -63,10 +63,10 @@ class ScreenshotTest {
     }
     @Test fun gate() = render("n_gate", "تسجيل الدخول")
     @Test fun gateDark() = render("n_gate_dark", "تسجيل الدخول", true)
-    @Test fun home() = render("n_home", "ينتظر انتباهك") { it.cloud.user.value = admin }
-    @Test fun homeDark() = render("n_home_dark", "ينتظر انتباهك", true) { it.cloud.user.value = admin }
-    @Test fun analytics() = render("n_home_an", "الاستلام الشهري") { it.cloud.user.value = admin; it.cloud.store.kv("cc.tab", "an") }
-    @Test fun activity() = render("n_home_ac", "آخر النشاطات") { it.cloud.user.value = admin; it.cloud.store.kv("cc.tab", "ac") }
+    @Test fun home() = render("n_home", "ينتظر قرارك") { it.cloud.user.value = admin }
+    @Test fun homeDark() = render("n_home_dark", "ينتظر قرارك", true) { it.cloud.user.value = admin }
+    @Test fun homeAccountant() = render("n_home_acc", "تحصيل هذا الشهر") { it.cloud.user.value = admin.copy(role = "accountant", name = "محاسب") }
+    @Test fun homeOfficer() = render("n_home_off", "مهامك اليوم") { it.cloud.user.value = admin.copy(role = "officer", name = "موظف") }
     @Test fun more() = render("n_more", "كل الأقسام") { it.cloud.user.value = admin; it.more = true }
     @Test fun orphansList() = render("n_or_list", "غير مكتمل") { it.cloud.user.value = admin; it.route = "orphans" }
     @Test fun orphanProfile() = render("n_or_prof", "بيانات الطفل") { it.cloud.user.value = admin; it.route = "orphans"; it.sub = "o:o4" }

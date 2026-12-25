@@ -76,44 +76,37 @@ fun Dashboard(app: AppState, u: User, caps: Caps) {
     val sync by app.cloud.state.collectAsState()
     var board by remember { mutableStateOf<Board?>(null) }
     LaunchedEffect(sync.rev) { board = withContext(Dispatchers.Default) { runCatching { loadBoard(app, caps) }.getOrNull() } }
-    var tab by remember { mutableStateOf(app.cloud.store.kv("cc.tab") ?: "ov") }
     val acts = remember(caps) { ACTS.filter { caps.can(it.cap) && ROUTES.firstOrNull { r -> r.id == it.route }?.let(caps::allowed) != false }.take(4) }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(top = 8.dp, bottom = 66.dp + 40.dp).navigationBarsPadding(), verticalArrangement = Arrangement.spacedBy(32.dp)) {
+    // نفس LAYOUT وQ_KEYS في ٣٨ب: لكل دور مهمة واحدة، والتحليلات في التقارير
+    val role = u.role.let { if (it in LAYOUT) it else "viewer" }
+    val b = board
+    val showHero = "hero" in LAYOUT.getValue(role) && b?.fin != null
+    val kpis = listOfNotNull(
+        K("orphans", "الأيتام المسجلون", b?.stats?.orphans?.let(::nf), "إجمالي الملفات", P.brand, "orphans").takeIf { caps.can("orphans.read") },
+        K("sponsor", "كفالات نشطة", b?.stats?.sponsorships?.let(::nf), "قيد الصرف الشهري", P.accent, "sponsorships").takeIf { caps.can("finance.read") },
+        K("aid", "صرف هذا الشهر", b?.stats?.monthILS?.let(::nf), "₪ · بعد العمولة", P.info, "sponsorships").takeIf { caps.can("finance.read") && !showHero },
+        K("followups", "متابعات مستحقة", b?.stats?.followups?.let(::nf), "خلال 7 أيام", P.danger, "followups").takeIf { caps.can("followups.read") && "q" !in LAYOUT.getValue(role) },
+    )
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(top = 8.dp, bottom = 66.dp + 40.dp).navigationBarsPadding(), verticalArrangement = Arrangement.spacedBy(20.dp)) {
         BoardHero(u, sync.status, sync.pending, Modifier.rise(0))
-        Column(Modifier.rise(1), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            QueueCard(board?.queue, app)
-            if (acts.isNotEmpty()) CcCard("إجراءات سريعة", "spark") {
-                acts.chunked(2).forEach { row -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { row.forEach { a -> ActBtn(a, Modifier.weight(1f)) { app.go(a.route, if (a.icon == "plus") "new" else null) } }; if (row.size < 2) Spacer(Modifier.weight(1f)) } }
-            }
-        }
-        Tabs(listOf("ov" to "نظرة عامة", "an" to "التحليلات", "ac" to "النشاط"), tab, { tab = it; app.cloud.store.kv("cc.tab", it) }, Modifier.rise(2))
-        val b = board
-        when (tab) {
-            "ov" -> Column(verticalArrangement = Arrangement.spacedBy(32.dp)) {
-                b?.fin?.let { HeroMoney(it, caps.can("reports.read")) { app.go("reports") } }
-                Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    SecHeader("لمحة اليوم", "تُحدَّث لحظياً")
-                    KpiGrid(listOf(
-                        K("orphans", "الأيتام المسجلون", b?.stats?.orphans?.let(::nf), "إجمالي الملفات", P.brand, "orphans"),
-                        K("sponsor", "كفالات نشطة", b?.stats?.sponsorships?.let(::nf), "قيد الصرف الشهري", P.accent, "sponsorships"),
-                        K("aid", "صرف هذا الشهر", b?.stats?.monthILS?.let(::nf), "₪ · بالشيكل بعد العمولة", P.info, "sponsorships"),
-                        K("followups", "متابعات مستحقة", b?.stats?.followups?.let(::nf), "خلال 7 أيام", P.danger, "followups"),
-                    ), caps, app, loading = b == null)
+        LAYOUT.getValue(role).forEachIndexed { i, part ->
+            Box(Modifier.rise(i + 1)) {
+                when (part) {
+                    "q" -> QueueCard(b?.queue?.let { q -> Q_KEYS[role]?.let { k -> q.filter { it.key in k } } ?: q }, app, Q_TITLE[role] ?: "ينتظر انتباهك")
+                    "hero" -> b?.fin?.let { HeroMoney(it, caps.can("reports.read")) { app.go("reports") } }
+                    "kpi" -> if (kpis.isNotEmpty()) Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { SecHeader("لمحة اليوم"); KpiGrid(kpis, caps, app, loading = b == null) }
+                    "acts" -> if (acts.isNotEmpty()) CcCard("إجراءات سريعة", "spark") {
+                        acts.chunked(2).forEach { row -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { row.forEach { a -> ActBtn(a, Modifier.weight(1f)) { app.go(a.route, if (a.icon == "plus") "new" else null) } }; if (row.size < 2) Spacer(Modifier.weight(1f)) } }
+                    }
                 }
-            }
-            "an" -> Analytics(b, caps, app)
-            else -> Column(verticalArrangement = Arrangement.spacedBy(32.dp)) {
-                Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    SecHeader("آخر النشاطات")
-                    val ac = b?.activity
-                    if (ac.isNullOrEmpty()) EmptyCard("activity", "لا نشاط بعد", "كل إضافة أو صرف أو متابعة تظهر هنا بتوقيتها واسم من قام بها.")
-                    else ListBox { ac.forEachIndexed { i, a -> RowItem(if (a.title.isNotBlank()) "${a.what} — ${a.title}" else a.what, sub = listOf(a.who, relTime(a.at)).filter { it.isNotBlank() }.joinToString(" · "), divider = i > 0, lead = { Box(Modifier.size(12.dp).clip(RoundedCornerShape(3.dp, 12.dp, 3.dp, 12.dp)).background(P.brand)) }) } }
-                }
-                QuickAccess(caps, app)
             }
         }
     }
 }
+
+private val LAYOUT = mapOf("admin" to listOf("q", "hero", "kpi", "acts"), "accountant" to listOf("hero", "q", "acts"), "officer" to listOf("q", "acts", "kpi"), "viewer" to listOf("hero", "kpi"))
+private val Q_KEYS = mapOf("accountant" to setOf("miss", "missed2", "noWallet"), "officer" to setOf("late", "soon", "req", "reg", "incomplete", "conflict"))
+private val Q_TITLE = mapOf("admin" to "ينتظر قرارك", "accountant" to "تحصيل هذا الشهر", "officer" to "مهامك اليوم")
 
 // ── البطاقة الخضراء (.board.cc-compact) ──
 @Composable
@@ -135,14 +128,10 @@ private fun BoardHero(u: User, status: String, pending: Int, modifier: Modifier)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Ic("leaf", 16.dp, Raw.leaf300); T("${greeting()} · ${longDate()}", size = F.f200, weight = FontWeight.Medium, color = Raw.leaf300)
             }
-            Column {
-                Row { T("نزرع ", size = F.f600, weight = FontWeight.SemiBold, color = Raw.onDark, lineHeight = F.f600 * 1.25f); T("الخير", size = F.f600, weight = FontWeight.SemiBold, lineHeight = F.f600 * 1.25f, brush = Brush.horizontalGradient(listOf(Raw.leaf300, Raw.honey300))) }
-                T("في كل مكان", size = F.f600, weight = FontWeight.SemiBold, color = Raw.onDark, lineHeight = F.f600 * 1.25f)
-            }
+            Row { T("نزرع ", size = F.f500, weight = FontWeight.SemiBold, color = Raw.onDark, lineHeight = F.f500 * 1.25f); T("الخير", size = F.f500, weight = FontWeight.SemiBold, lineHeight = F.f500 * 1.25f, brush = Brush.horizontalGradient(listOf(Raw.leaf300, Raw.honey300))); T(" في كل مكان", size = F.f500, weight = FontWeight.SemiBold, color = Raw.onDark, lineHeight = F.f500 * 1.25f) }
             T("${ROLE_TITLE[u.role] ?: ""} · ${u.name}", size = F.f200, color = Raw.onDark.copy(.75f))
             val (ic, txt, tint) = syncLine(status, pending)
             Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
-                Chip(if (status == "offline") "يعمل دون اتصال" else "متصل بالشبكة", if (status == "offline") "offline" else "check", bg = Color.White.copy(.1f), fg = Raw.onDark3, iconTint = Raw.leaf300, minH = 34.dp)
                 Chip(txt, ic, bg = Color.White.copy(.1f), fg = Raw.onDark3, iconTint = tint, minH = 34.dp)
             }
         }
@@ -160,14 +149,14 @@ private fun syncLine(status: String, n: Int): Triple<String, String, Color> = wh
 
 // ── ينتظر انتباهك ──
 @Composable
-private fun QueueCard(q: List<QItem>?, app: AppState) {
-    val hot = q?.filter { it.n > 0 }.orEmpty()
-    CcCard("ينتظر انتباهك", "alert", trailing = if (hot.isNotEmpty()) "${nf(hot.sumOf { it.n })} عنصر" else null) {
+private fun QueueCard(q: List<QItem>?, app: AppState, title: String) {
+    val hot = q?.filter { it.n > 0 }.orEmpty(); var all by remember { mutableStateOf(false) }
+    CcCard(title, "alert", trailing = if (hot.isNotEmpty()) nf(hot.sumOf { it.n }) else null) {
         when {
             q == null -> repeat(3) { Skel(Modifier.fillMaxWidth().height(48.dp)) }
             hot.isEmpty() -> Calm()
             else -> Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                hot.take(6).forEach { it ->
+                (if (all) hot else hot.take(4)).forEach { it ->
                     val c = toneColor(it.tone)
                     Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(RoundedCornerShape(16.dp)).pressable(it.route?.let { r -> { app.go(r) } }, .985f).padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         TypeIc(it.icon, c, c, 36.dp)
@@ -176,6 +165,7 @@ private fun QueueCard(q: List<QItem>?, app: AppState) {
                         if (it.route != null) Ic("chev", 18.dp, P.ink2)
                     }
                 }
+                if (hot.size > 4 && !all) T("عرض الكل (${nf(hot.size)})", Modifier.fillMaxWidth().heightIn(min = 44.dp).pressable({ all = true }).padding(top = 12.dp), weight = FontWeight.Medium, color = P.brandInk, align = androidx.compose.ui.text.style.TextAlign.Center)
             }
         }
     }

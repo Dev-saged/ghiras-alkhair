@@ -99,7 +99,7 @@ class Dash(private val st: Store, private val caps: Caps, private val today: Loc
         if (caps.can("reg.read")) out += QItem("reg", "idcard", Tone.Info, "طلبات تسجيل جديدة", st.list("regRequests").count { it.optString("status", "pending") == "pending" }, "registration")
         if (caps.can("orphans.read")) {
             val os = st.list("orphans").filter { it.optInt("_del") != 1 }
-            out += QItem("incomplete", "orphans", Tone.Info, "ملف غير مكتمل", os.count { o -> listOf("nameAr", "dob", "guardianName", "phone").any { o.optString(it).isBlank() } }, if (rep) "reports" else "orphans")
+            out += QItem("incomplete", "orphans", Tone.Info, "ملف غير مكتمل", os.count { org.ghiras.app.data.OrphanSchema.missing(it).isNotEmpty() }, if (rep) "reports" else "orphans")
             if (caps.can("finance.read")) { val w = st.list("wallets").map { it.optString("orphanId") }.toSet(); out += QItem("noWallet", "sponsor", Tone.Warn, "بلا حساب استلام", os.count { it.optString("id") !in w }, if (rep) "reports" else null) }
         }
         return out.sortedWith(compareByDescending<QItem> { it.n > 0 }.thenByDescending { it.n })
