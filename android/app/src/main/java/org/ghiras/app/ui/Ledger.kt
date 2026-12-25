@@ -119,6 +119,11 @@ private fun DonorProfile(app: AppState, caps: Caps, id: String) {
             Kpi("orphans", "الأيتام", nf(s.kids.size), "مرتبطون", p.brandInk, Modifier.weight(1f))
             Kpi("sponsor", "المستلم", if (s.total.base > 0) money(s.total.base, B) else "—", "${nf(s.recs.count { Finance.status(it.optString("status")) == "received" })} كفالة", p.ok, Modifier.weight(1f))
         }
+        if (caps.can("finance.read")) ExportBar { val R = org.ghiras.app.data.Analytics.preset(12)
+            org.ghiras.app.core.Doc("كشف حساب متبرع — ${d.optString("name")}", "${monthName(R.from)} — ${monthName(R.to)}", "", listOf("الأيتام" to nf(s.kids.size), "المستلم" to money(s.total.base, B)),
+                listOf(org.ghiras.app.core.Sec("الكفالات", listOf(org.ghiras.app.core.Col("الشهر", .2f), org.ghiras.app.core.Col("اليتيم", .34f), org.ghiras.app.core.Col("الحالة", .16f), org.ghiras.app.core.Col("المبلغ", .16f, true), org.ghiras.app.core.Col("العملة", .14f)),
+                    s.recs.filter { it.optString("month") >= R.from }.map { r -> listOf(monthName(r.optString("month")), s.kids.firstOrNull { it.optString("id") == r.optString("orphanId") }?.optString("nameAr") ?: "OR" + r.optString("orphanCode"), spLabel(Finance.status(r.optString("status"))), r.optDouble("amount"), r.optString("currency")) })),
+                "donor-${d.optString("name").take(24)}") }
         if (d.optString("phone").isNotEmpty() || d.optString("email").isNotEmpty() || d.optString("note").isNotEmpty())
             KvCard("info", "التواصل", listOf("الهاتف" to d.optString("phone"), "البريد" to d.optString("email"), "ملاحظات" to d.optString("note")).filter { it.second.isNotEmpty() }, wide = setOf("ملاحظات", "البريد"))
         SecCardO("orphans", "الأيتام المكفولون", nf(s.kids.size)) {

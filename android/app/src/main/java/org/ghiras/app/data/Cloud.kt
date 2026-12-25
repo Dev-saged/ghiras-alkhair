@@ -239,6 +239,7 @@ class Cloud(ctx: Context, private val ep: Endpoints = Endpoints(), private val s
     val finance by lazy { Finance(this) }
     val ledger by lazy { Ledger(this) }
     val team by lazy { Team(this) }
+    val analytics by lazy { Analytics(this) }
 
     // ── الكتابة المحلية (مثل Finance.addAid في الويب) ──
     fun addAid(orphanId: String, typeId: String, date: String, qty: Double?, note: String): JSONObject {

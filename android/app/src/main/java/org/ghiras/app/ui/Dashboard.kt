@@ -309,7 +309,7 @@ private fun SecCard(icon: String, title: String, small: String, content: @Compos
 }
 
 @Composable
-private fun Bars(series: List<Pair<String, Double>>) {
+fun Bars(series: List<Pair<String, Double>>) {
     val p = P; val a = remember { Animatable(0f) }
     LaunchedEffect(series) { a.snapTo(0f); a.animateTo(1f, tween(900, easing = EaseExpo)) }
     val mx = (series.maxOfOrNull { it.second } ?: 0.0).coerceAtLeast(1.0)
@@ -331,7 +331,7 @@ private fun Bars(series: List<Pair<String, Double>>) {
 }
 
 @Composable
-private fun HBars(rows: List<Pair<String, Int>>) {
+fun HBars(rows: List<Pair<String, Int>>) {
     val p = P; val mx = (rows.maxOfOrNull { it.second } ?: 0).coerceAtLeast(1)
     if (rows.isEmpty()) { T("لا بيانات بعد", color = p.ink2); return }
     rows.forEachIndexed { i, (l, v) ->

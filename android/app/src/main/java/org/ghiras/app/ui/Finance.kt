@@ -231,6 +231,16 @@ private fun SpSheet(app: AppState, oid: String, month: String, canW: Boolean, cl
                     }
                 }, Modifier.fillMaxWidth(), icon = "check", busy = busy)
             }
+            if (cur != null && Finance.status(cur.optString("status")) == "received") {
+                T("إيصال الاستلام", size = F.f300, weight = FontWeight.Medium)
+                ExportBar { org.ghiras.app.core.Doc("إيصال استلام كفالة", "${o.optString("nameAr")} · OR${o.optString("code")} · ${monthName(month)}", "",
+                    listOf("المبلغ" to money(cur.optDouble("amount"), cur.optString("currency")), "تاريخ الاستلام" to cur.optString("receivedDate"), "الطريقة" to methodLabel(cur.optString("method")).ifEmpty { "—" }, "رقم العملية" to cur.optString("txnNo").ifEmpty { "—" }),
+                    listOf(org.ghiras.app.core.Sec("التفاصيل", listOf(org.ghiras.app.core.Col("البند", .4f), org.ghiras.app.core.Col("القيمة", .6f)), listOfNotNull(
+                        listOf("اليتيم", o.optString("nameAr")), listOf("الرمز", "OR" + o.optString("code")), listOf("الشهر", monthName(month)),
+                        st.get("donors", cur.optString("donorId"))?.let { listOf("المتبرع", it.optString("name")) }, cur.optDouble("amountBase").takeIf { !it.isNaN() }?.let { listOf("المعادل", money(it, fin.base)) },
+                        cur.optDouble("netBase").takeIf { !it.isNaN() }?.let { listOf("الصافي بعد العمولة", money(it, fin.base)) }, listOf("سجّله", cur.optJSONObject("recordedBy")?.optString("name").orEmpty())))),
+                    "receipt-OR${o.optString("code")}-$month") }
+            }
             if (hist.isNotEmpty()) {
                 T("المراجعات", size = F.f300, weight = FontWeight.Medium)
                 ListBox { hist.forEachIndexed { i, h -> RowItem("مراجعة ${nf(h.optInt("rev"))} · ${spLabel(Finance.status(h.optString("status")))}", "history", "${money(h.optDouble("amount"), h.optString("currency"))} · ${h.optJSONObject("recordedBy")?.optString("name").orEmpty()}", divider = i > 0) } }

@@ -78,6 +78,7 @@ class ScreenshotTest {
     @Test fun followups() = render("n_followups", "قادمة") { it.cloud.user.value = admin; it.route = "followups" }
     @Test fun staff() = render("n_staff", "على رأس العمل") { it.cloud.user.value = admin; it.route = "staff"; it.cloud.store.put("staff", j("id" to "s1", "name" to "محمود الأغا", "phone" to "970591234567", "reward" to 600, "marital" to "married", "family" to 6, "active" to 1)); it.cloud.store.put("staff", j("id" to "s2", "name" to "هبة النجار", "phone" to "970599876543", "reward" to 450, "active" to 1)); it.cloud.store.put("staffPay", j("id" to "p1", "staffId" to "s1", "staffName" to "محمود الأغا", "month" to java.time.YearMonth.now().toString(), "type" to "reward", "amount" to 600, "currency" to "ILS", "paidDate" to LocalDate.now().toString())) }
     @Test fun projects() = render("n_projects", "قيمة الاعتماد") { it.cloud.user.value = admin; it.route = "projects"; it.cloud.store.put("projects", j("id" to "pj1", "name" to "طرود غذائية شتوية", "funder" to "مؤسسة الإغاثة", "date" to "2026-11-20", "currency" to "USD", "approved" to 12000, "exec" to 11400, "benCount" to 320)) }
+    @Test fun reports() = render("n_reports", "اسأل بالعربية") { it.cloud.user.value = admin; it.route = "reports" }
     @Test fun orphanForm() = render("n_or_form", "اكتمال الملف") { it.cloud.user.value = admin; it.route = "orphans"; it.sub = "e:o4" }
 }
 
