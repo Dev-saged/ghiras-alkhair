@@ -33,7 +33,7 @@ jobs:
           SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
           SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
           SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
-        run: ./gradlew --no-daemon testDebugUnitTest --tests org.ghiras.app.ContractTest assembleRelease
+        run: ./gradlew --no-daemon testDebugUnitTest assembleRelease
       - uses: actions/upload-artifact@v4
         with: {name: ghiras-apk, path: android/app/build/outputs/apk/release/*.apk}
       # يُنشر الإصدار فقط بمفتاح التوقيع الدائم، كي تُحدَّث النسخ المثبّتة فوق بعضها
