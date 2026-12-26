@@ -1,9 +1,13 @@
 package org.ghiras.app.data
 
+import okhttp3.ConnectionPool
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
-import java.net.HttpURLConnection
-import java.net.URL
 import java.net.URLEncoder
+import java.util.concurrent.TimeUnit
 
 class CloudError(val code: String, val status: Int) : Exception(Msg.of(code))
 
@@ -14,7 +18,8 @@ object Msg {
         "SUSPENDED" to "الحساب موقوف", "DELETED" to "الحساب محذوف", "FORBIDDEN" to "لا تملك صلاحية هذا الإجراء",
         "NETWORK" to "تعذّر الاتصال؛ تحقّق من الإنترنت", "TIMEOUT" to "انتهت مهلة الاتصال", "MISMATCH" to "بيانات هذا الحساب لا تطابق مفتاح الجمعية",
         "BAD_CODE" to "الرمز غير صحيح", "CODE_USED" to "استُخدم هذا الرمز من قبل", "CODE_EXPIRED" to "انتهت صلاحية الرمز؛ اطلب رمزاً جديداً", "CODE_BUSY" to "الرمز قيد الاستخدام على جهاز آخر؛ أعد المحاولة بعد قليل",
-        "RESERVATION" to "انتهت مهلة الحجز؛ أدخل الرمز من جديد", "TOO_LARGE" to "الصور كبيرة جداً؛ جرّب صوراً أصغر", "BAD_PHOTO" to "إحدى الصور غير صالحة", "NOKEY" to "التسجيل غير مفعّل بعد؛ تواصل مع الجمعية", "ORG" to "التسجيل غير مفعّل لدى الجمعية بعد"
+        "RESERVATION" to "انتهت مهلة الحجز؛ أدخل الرمز من جديد", "TOO_LARGE" to "الصور كبيرة جداً؛ جرّب صوراً أصغر", "BAD_PHOTO" to "إحدى الصور غير صالحة", "UNAVAILABLE" to "الخادم مشغول؛ نعيد المحاولة تلقائياً", "RESOURCE_EXHAUSTED" to "تجاوزت الجمعية حصة اليوم من الخادم؛ تُستأنف المزامنة تلقائياً", "PERMISSION_DENIED" to "صلاحية حسابك لا تسمح بحفظ هذا السجل", "INVALID_ARGUMENT" to "السجل غير مقبول لدى الخادم", "NO_SESSION" to "انتهت صلاحية الجلسة",
+        "NOKEY" to "التسجيل غير مفعّل بعد؛ تواصل مع الجمعية", "ORG" to "التسجيل غير مفعّل لدى الجمعية بعد"
     )
     fun of(code: String) = M[code] ?: code
 }
@@ -22,16 +27,18 @@ object Msg {
 object Http {
     class Res(val status: Int, val body: ByteArray) { val text get() = String(body); fun json() = JSONObject(text.ifEmpty { "{}" }) }
 
-    fun call(url: String, method: String = "POST", body: ByteArray? = null, type: String = "application/json", headers: Map<String, String> = emptyMap(), timeout: Int = 25000): Res {
-        val c = try { URL(url).openConnection() as HttpURLConnection } catch (e: Exception) { throw CloudError("NETWORK", 0) }
-        try {
-            c.requestMethod = method; c.connectTimeout = timeout; c.readTimeout = timeout; c.useCaches = false
-            headers.forEach { (k, v) -> c.setRequestProperty(k, v) }
-            if (body != null) { c.doOutput = true; c.setRequestProperty("Content-Type", type); c.outputStream.use { it.write(body) } }
-            val st = c.responseCode
-            val b = (if (st < 400) c.inputStream else c.errorStream)?.use { it.readBytes() } ?: ByteArray(0)
-            return Res(st, b)
-        } catch (e: java.net.SocketTimeoutException) { throw CloudError("TIMEOUT", 0) } catch (e: java.io.IOException) { throw CloudError("NETWORK", 0) } finally { c.disconnect() }
+    // عميل واحد لكل التطبيق: اتصالات مشتركة وHTTP/2، وإعادة المحاولة عند انقطاع الاتصال قبل وصول الطلب
+    val client: OkHttpClient by lazy {
+        OkHttpClient.Builder().connectTimeout(15, TimeUnit.SECONDS).readTimeout(30, TimeUnit.SECONDS).writeTimeout(60, TimeUnit.SECONDS)
+            .connectionPool(ConnectionPool(6, 5, TimeUnit.MINUTES)).retryOnConnectionFailure(true).build()
+    }
+    private val slow: OkHttpClient by lazy { client.newBuilder().readTimeout(90, TimeUnit.SECONDS).writeTimeout(90, TimeUnit.SECONDS).build() }
+
+    fun call(url: String, method: String = "POST", body: ByteArray? = null, type: String = "application/json", headers: Map<String, String> = emptyMap(), timeout: Int = 30000): Res {
+        val rq = try { Request.Builder().url(url).apply { headers.forEach { (k, v) -> header(k, v) } }
+            .method(method, if (method == "GET") null else (body ?: ByteArray(0)).toRequestBody(type.toMediaType())).build() } catch (e: IllegalArgumentException) { throw CloudError("NETWORK", 0) }
+        try { (if (timeout > 30000) slow else client).newCall(rq).execute().use { return Res(it.code, it.body?.bytes() ?: ByteArray(0)) } }
+        catch (e: java.io.InterruptedIOException) { throw CloudError("TIMEOUT", 0) } catch (e: java.io.IOException) { throw CloudError("NETWORK", 0) }
     }
 
     // نداء JSON يرمي CloudError برمز الخطأ القادم من الخادم

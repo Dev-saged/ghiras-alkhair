@@ -137,11 +137,11 @@ fun Modifier.pressable(onClick: (() -> Unit)?, scaleTo: Float = .965f, enabled: 
     val src = remember { MutableInteractionSource() }
     val pressed by src.collectIsPressedAsState()
     val focused by src.collectIsFocusedAsState()
-    val s by animateFloatAsState(if (pressed) scaleTo else 1f, tween(200, easing = EaseSilk), label = "press")
+    val s by animateFloatAsState(if (pressed) scaleTo else 1f, if (pressed) tween(110, easing = EaseSilk) else spring(.62f, Spring.StiffnessMedium), label = "press")
     val ring = P.ring
     return this.scale(s)
         .then(if (focused) Modifier.border(2.5.dp, ring, shape) else Modifier)
-        .clickable(src, null, enabled = enabled, onClick = onClick)
+        .clickable(src, null, enabled = enabled, role = androidx.compose.ui.semantics.Role.Button, onClick = onClick)
 }
 
 // ── الخلفية الحيّة: ثلاث بقع شعاعية كما في .ambient ──
@@ -169,7 +169,7 @@ fun DrawScope.veins(color: Color, mirror: Boolean = true) {
 }
 
 // ── الأزرار ──
-enum class BtnKind { Primary, Leaf, Ghost, Line }
+enum class BtnKind { Primary, Leaf, Ghost, Ghost2, Line }
 
 @Composable
 fun Btn(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, kind: BtnKind = BtnKind.Primary, icon: String? = null, trailing: String? = null, small: Boolean = false, enabled: Boolean = true, busy: Boolean = false) {
@@ -178,19 +178,23 @@ fun Btn(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, kind: 
         BtnKind.Primary -> Brush.linearGradient(listOf(p.primary, p.primary)) to p.onPrimary
         BtnKind.Leaf -> Brush.linearGradient(listOf(Raw.leaf300, Raw.leaf500), start = Offset.Zero, end = Offset.Infinite) to Raw.pine950
         BtnKind.Ghost -> Brush.linearGradient(listOf(p.ink.copy(.06f), p.ink.copy(.06f))) to p.ink
+        BtnKind.Ghost2 -> Brush.linearGradient(listOf(Color.White.copy(.12f), Color.White.copy(.12f))) to Raw.onDark
         BtnKind.Line -> Brush.linearGradient(listOf(p.card, p.card)) to p.ink
     }
     val sh = when (kind) { BtnKind.Primary -> arrayOf(Sh(p.primary.copy(.8f), 10.dp, 24.dp, (-12).dp)); BtnKind.Leaf -> arrayOf(Sh(Raw.leaf500.copy(.8f), 12.dp, 28.dp, (-12).dp)); else -> arrayOf() }
+    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current; var last by remember { mutableLongStateOf(0L) }
+    // لمستان خلال نصف ثانية = لمسة واحدة: لا يُسجَّل الصرف أو الحفظ مرتين
+    val tap = { val now = android.os.SystemClock.uptimeMillis(); if (now - last > 500) { last = now; if (kind == BtnKind.Primary || kind == BtnKind.Leaf) haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.ContextClick); onClick() } }
     CompositionLocalProvider(LocalContentTint provides fg) {
         Row(
-            modifier.alpha(if (enabled) 1f else .5f).pressable(if (enabled && !busy) onClick else null, shape = shape)
+            modifier.alpha(if (enabled) 1f else .5f).pressable(if (enabled && !busy) tap else null, shape = shape)
                 .webShadow(shape, *sh).clip(shape).background(bg)
                 .then(if (kind == BtnKind.Line) Modifier.border(1.dp, p.line, shape) else Modifier)
                 .heightIn(min = if (small) 44.dp else 48.dp).padding(horizontal = if (small) 14.dp else 20.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically,
         ) {
             if (busy) Spinner(fg, 18.dp) else icon?.let { Ic(it, 18.dp, fg) }
-            T(text, size = if (small) F.f200 else F.f300, weight = FontWeight.SemiBold, color = fg, maxLines = 1)
+            T(text, Modifier.weight(1f, fill = false), size = if (small) F.f200 else F.f300, weight = FontWeight.SemiBold, color = fg, maxLines = 1)
             trailing?.let { Ic(it, 18.dp, fg) }
         }
     }
@@ -209,7 +213,7 @@ fun Spinner(color: Color, size: Dp) {
 @Composable
 fun SquareBtn(icon: String, onClick: () -> Unit, desc: String, tint: Color = P.ink2, bg: Color = P.ink.copy(.05f)) {
     val shape = RoundedCornerShape(14.dp)
-    Box(Modifier.size(44.dp).pressable(onClick, .92f, shape = shape).clip(shape).background(bg).semanticsLabel(desc), Alignment.Center) { Ic(icon, 24.dp, tint) }
+    Box(Modifier.size(48.dp).pressable(onClick, .92f, shape = shape).padding(2.dp).clip(shape).background(bg).semanticsLabel(desc), Alignment.Center) { Ic(icon, 24.dp, tint) }
 }
 
 fun Modifier.semanticsLabel(s: String) = this.then(Modifier.semantics { contentDescription = s })
@@ -405,28 +409,6 @@ fun ToastHost(t: Toaster, bottom: Dp) {
             Row(Modifier.widthIn(max = 440.dp).webShadow(shape, *shadow3()).clip(shape).background(Raw.pine900).padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Ic(when (kind) { "error" -> "alert"; "warn" -> "info"; else -> "check" }, 20.dp, when (kind) { "error" -> Raw.rose400; "warn" -> Raw.honey300; else -> Raw.leaf300 })
                 T(txt, size = F.f200, color = Raw.toastInk)
-            }
-        }
-    }
-}
-
-// ── الورقة السفلية (.sheet) مع ستارة ومقبض ──
-@Composable
-fun Sheet(open: Boolean, onDismiss: () -> Unit, title: String? = null, content: @Composable ColumnScope.() -> Unit) {
-    val p = P
-    AnimatedVisibility(open, enter = fadeIn(tween(400)), exit = fadeOut(tween(400))) {
-        Box(Modifier.fillMaxSize().background(Raw.scrim).clickable(remember { MutableInteractionSource() }, null, onClick = onDismiss))
-    }
-    Box(Modifier.fillMaxSize(), Alignment.BottomCenter) {
-        AnimatedVisibility(open, enter = slideInVertically(tween(500, easing = EaseExpo)) { it }, exit = slideOutVertically(tween(450, easing = EaseExpo)) { it }) {
-            val shape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp)
-            Column(
-                Modifier.widthIn(max = 600.dp).fillMaxWidth().webShadow(shape, Sh(p.shade, (-20).dp, 60.dp, (-20).dp)).clip(shape).background(p.card)
-                    .clickable(remember { MutableInteractionSource() }, null) {}.navigationBarsPadding().padding(horizontal = 16.dp).padding(bottom = 24.dp).verticalScroll(rememberScrollState()),
-            ) {
-                Box(Modifier.fillMaxWidth().height(30.dp), Alignment.Center) { Box(Modifier.size(44.dp, 5.dp).clip(CircleShape).background(p.ink.copy(.22f))) }
-                title?.let { T(it, Modifier.padding(top = 4.dp, bottom = 16.dp), size = F.f500, weight = FontWeight.Medium) }
-                content()
             }
         }
     }

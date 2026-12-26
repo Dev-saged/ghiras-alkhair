@@ -2,24 +2,22 @@ package org.ghiras.app
 
 import android.app.NotificationManager
 import android.app.PendingIntent
-import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import android.os.Build
 import android.os.Bundle
 import android.os.CancellationSignal
-import android.os.Environment
 import android.os.ParcelFileDescriptor
 import android.print.PageRange
 import android.print.PrintAttributes
 import android.print.PrintDocumentAdapter
 import android.print.PrintDocumentInfo
 import android.print.PrintManager
-import android.provider.MediaStore
+import android.media.MediaScannerConnection
 import android.widget.Toast
 import androidx.core.app.NotificationCompat
 import androidx.core.content.FileProvider
+import org.ghiras.app.data.Folder
 import org.ghiras.app.push.Messaging
 import java.io.File
 import java.io.FileOutputStream
@@ -46,21 +44,15 @@ class Incoming(private val dir: File) {
 object Files {
     fun uriFor(ctx: Context, f: File): Uri = FileProvider.getUriForFile(ctx, "${ctx.packageName}.files", f)
 
-    // التنزيلات العامة (أندرويد 10+) أو مجلد التطبيق في الأقدم، ثم إشعار للفتح
+    // كل ما يُحفظ يذهب إلى مجلد التطبيق المرئي (المستندات أو الصور)، ثم إشعار للفتح
     fun save(ctx: Context, f: File, mime: String): Uri {
-        val uri: Uri = if (Build.VERSION.SDK_INT >= 29) {
-            val cv = ContentValues().apply { put(MediaStore.Downloads.DISPLAY_NAME, f.name); put(MediaStore.Downloads.MIME_TYPE, mime); put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/" + Config.NAME) }
-            val u = ctx.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, cv) ?: error("تعذّر الحفظ")
-            ctx.contentResolver.openOutputStream(u)!!.use { o -> f.inputStream().use { it.copyTo(o) } }; u
-        } else {
-            val d = File(ctx.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), Config.NAME).apply { mkdirs() }
-            val out = File(d, f.name); f.copyTo(out, overwrite = true); uriFor(ctx, out)
-        }
+        val out = Folder.unique(Folder.dir(ctx, if (mime.startsWith("image/")) Folder.Kind.Photos else Folder.Kind.Docs), f.name); f.copyTo(out, overwrite = true)
+        MediaScannerConnection.scanFile(ctx, arrayOf(out.path), arrayOf(mime), null); val uri = uriFor(ctx, out)
         f.delete()
         val open = Intent(Intent.ACTION_VIEW).setDataAndType(uri, mime).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
         val pi = PendingIntent.getActivity(ctx, uri.hashCode(), Intent.createChooser(open, "فتح").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE)
-        runCatching { ctx.getSystemService(NotificationManager::class.java).notify(uri.toString(), 2, NotificationCompat.Builder(ctx, Messaging.CHANNEL).setSmallIcon(R.drawable.ic_stat).setContentTitle("تم التنزيل").setContentText(f.name).setContentIntent(pi).setAutoCancel(true).build()) }
-        Toast.makeText(ctx, "حُفظ في التنزيلات: ${f.name}", Toast.LENGTH_SHORT).show()
+        runCatching { ctx.getSystemService(NotificationManager::class.java).notify(uri.toString(), 2, NotificationCompat.Builder(ctx, Messaging.CHANNEL).setSmallIcon(R.drawable.ic_stat).setContentTitle("حُفظ في مجلد ${Config.NAME}").setContentText(out.name).setContentIntent(pi).setAutoCancel(true).build()) }
+        Toast.makeText(ctx, "حُفظ في مجلد «${Config.NAME}»", Toast.LENGTH_SHORT).show()
         return uri
     }
 

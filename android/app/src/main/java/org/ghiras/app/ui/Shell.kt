@@ -31,7 +31,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.launch
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import org.ghiras.app.data.Cloud
 import org.ghiras.app.data.User
 
@@ -42,21 +43,31 @@ class AppState(val cloud: Cloud, initialDark: Boolean, val saveDark: (Boolean) -
     var sub by mutableStateOf<String?>(null)
     var more by mutableStateOf(false)
     var me by mutableStateOf(false)
+    var update by mutableStateOf(false)
+    var sync by mutableStateOf(false)
+    var folder by mutableStateOf(false)
+    var hideUpdate by mutableStateOf("")
     var locked by mutableStateOf(false)
     val toast = Toaster()
+    // خيار لكل جهاز، معطّل افتراضياً
+    var secure by mutableStateOf(cloud.store.kv("secure") == "1"); private set
+    @JvmName("changeSecure") fun setSecure(on: Boolean) { secure = on; cloud.store.kv("secure", if (on) "1" else "0") }
     fun toggleDark() { dark = !dark; saveDark(dark) }
     fun go(id: String, sub: String? = null) { route = id; this.sub = sub; more = false; me = false }
 }
 
 @Composable
 fun GhirasRoot(app: AppState) {
-    val user by app.cloud.user.collectAsState()
+    val user by app.cloud.user.collectAsState(); val sheets = remember { SheetHost() }
     GhirasTheme(app.dark) {
-        CompositionLocalProvider(LocalToast provides app.toast) {
+        CompositionLocalProvider(LocalToast provides app.toast, LocalSheets provides sheets) {
             Box(Modifier.fillMaxSize().ambient()) {
                 AnimatedContent(user, transitionSpec = { fadeIn(tween(450)) togetherWith fadeOut(tween(300)) }, contentKey = { it == null }, label = "gate") { u ->
                     when { u == null -> Gate(app); u.must -> ForcePassword(app); app.locked -> LockScreen(app); else -> Main(app, u) }
                 }
+                Sheet(app.update, { app.update = false }, "تحديث التطبيق") { UpdateSheet(app) }
+                if (user != null && !app.locked) WhatsNew()
+                SheetLayer(sheets)
                 ToastHost(app.toast, if (user == null) 24.dp else 66.dp + 32.dp)
             }
         }
@@ -74,8 +85,8 @@ private fun Main(app: AppState, u: User) {
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
             Topbar(app, u, route.title)
-            UpdateBanner()
-            AnimatedContent(route.id, transitionSpec = { (fadeIn(tween(350)) + slideInVertically(tween(450, easing = EaseExpo)) { it / 40 }) togetherWith fadeOut(tween(200)) }, label = "route") { id ->
+            Box(Modifier.widthIn(max = 840.dp).align(Alignment.CenterHorizontally)) { UpdateBar(app) }
+            Box(Modifier.weight(1f).widthIn(max = 840.dp).fillMaxWidth().align(Alignment.CenterHorizontally)) { PullSync(app) { AnimatedContent(route.id, transitionSpec = { (fadeIn(tween(350)) + slideInVertically(tween(450, easing = EaseExpo)) { it / 40 }) togetherWith fadeOut(tween(200)) }, label = "route") { id ->
                 when (id) {
                     "dashboard" -> if (u.role == "orphan") OrphanPortal(app, u, caps) else Dashboard(app, u, caps)
                     "orphans" -> OrphansScreen(app, caps)
@@ -94,11 +105,13 @@ private fun Main(app: AppState, u: User) {
                     "settings" -> SettingsScreen(app, caps)
                     else -> Pending(ROUTES.first { it.id == id })
                 }
-            }
+            } } }
         }
         if (u.role != "orphan") Dock(dock, rest.isNotEmpty(), route.id, app)
         Sheet(app.more, { app.more = false }, "كل الأقسام") { MoreGrid(rest, route.id, app); ContactCard() }
         Sheet(app.me, { app.me = false }) { MeSheet(app, u, caps) }
+        Sheet(app.sync, { app.sync = false }, "المزامنة") { SyncSheet(app) }
+        Sheet(app.folder, { app.folder = false }, "مجلد التطبيق") { FolderSheet(app) }
     }
 }
 
@@ -106,26 +119,18 @@ private fun Main(app: AppState, u: User) {
 @Composable
 private fun Topbar(app: AppState, u: User, title: String) {
     val p = P; val st by app.cloud.state.collectAsState()
-    Row(Modifier.fillMaxWidth().statusBarsPadding().heightIn(min = 64.dp).padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    Box(Modifier.fillMaxWidth(), Alignment.TopCenter) { Row(Modifier.widthIn(max = 840.dp).fillMaxWidth().statusBarsPadding().heightIn(min = 64.dp).padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         val sub = app.sub
         if (sub != null || app.route != "dashboard") Box(Modifier.graphicsLayer { rotationZ = 180f }) { SquareBtn("chev", { if (sub != null) app.sub = if (sub.startsWith("e:")) "o:" + sub.removePrefix("e:") else null else app.go("dashboard") }, "رجوع") } else Mark(36.dp)
         Column(Modifier.weight(1f)) {
             T(org.ghiras.app.Config.NAME, size = F.f100, weight = FontWeight.Medium, color = p.ink2, lineHeight = F.f100 * 1.15f)
             T(title, size = F.f500, weight = FontWeight.SemiBold, maxLines = 1, lineHeight = F.f500 * 1.15f)
         }
-        if (st.pending > 0) Chip(nf(st.pending), "cloud-up", Tone.Warn, minH = 44.dp, num = true, weight = FontWeight.SemiBold)
-        SquareBtn(if (app.dark) "sun" else "moon", app::toggleDark, "تبديل الوضع الليلي/النهاري", tint = if (app.dark) p.accent else p.ink2)
-        NetPill(st.status != "offline")
-        Box(Modifier.pressable({ app.me = true }, .92f)) { Avatar(u.name, u.role, 44.dp) }
-    }
-}
-
-@Composable
-private fun NetPill(online: Boolean) {
-    val p = P; val c = if (online) p.ok else p.warn
-    Box(Modifier.size(44.dp).clip(CircleShape).background(p.ink.copy(.05f)), Alignment.Center) {
-        Box(Modifier.size(14.dp).clip(CircleShape).background(c.copy(.22f)), Alignment.Center) { Box(Modifier.size(8.dp).clip(CircleShape).background(c)) }
-    }
+        // على الشاشات الضيقة أو الخط الكبير ينتقل زر الوضع الليلي إلى «حسابي» ليبقى العنوان مقروءاً
+        if (LocalConfiguration.current.let { it.screenWidthDp / it.fontScale } >= 340f) SquareBtn(if (app.dark) "sun" else "moon", app::toggleDark, "تبديل الوضع الليلي/النهاري", tint = if (app.dark) p.accent else p.ink2)
+        SyncPill(st) { app.sync = true }
+        Box(Modifier.pressable({ app.me = true }, .92f).semanticsLabel("حسابي")) { Avatar(u.name, u.role, 44.dp) }
+    } }
 }
 
 // ── الشريط السفلي (.dock): مؤشر ينزلق بنابض وخط مضيء أعلاه ──
@@ -215,7 +220,7 @@ private fun ContactCard() {
 // ── ورقة «حسابي» ──
 @Composable
 private fun MeSheet(app: AppState, u: User, caps: Caps) {
-    val p = P; val scope = rememberCoroutineScope(); var pw by remember { mutableStateOf(false) }
+    val p = P; val up = (LocalContext.current.applicationContext as? org.ghiras.app.App)?.updater?.state?.collectAsState()?.value; val sync by app.cloud.state.collectAsState(); var pw by remember { mutableStateOf(false) }
     if (pw) PasswordSheet(app) { pw = false }
     Row(Modifier.padding(top = 4.dp, bottom = 18.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
         Avatar(u.name, u.role, 64.dp)
@@ -224,7 +229,10 @@ private fun MeSheet(app: AppState, u: User, caps: Caps) {
     ListBox {
         if (caps.can("app.settings")) RowItem("الإعدادات", "settings", "الحساب والمزامنة والقوالب", onClick = { app.go("settings") })
         RowItem("تغيير كلمة المرور", "key", divider = caps.can("app.settings"), onClick = { pw = true })
-        RowItem("مزامنة الآن", "refresh", divider = true, onClick = { scope.launch { runCatching { app.cloud.sync() }.onFailure { app.toast.show(it.message ?: "تعذّرت المزامنة", "error") } } })
+        RowItem("المزامنة", "refresh", syncTitle(sync), divider = true, onClick = { app.me = false; app.sync = true })
+        RowItem("مجلد التطبيق", "project", "المستندات والنسخ وما ينتظر الإرسال", divider = true, onClick = { app.me = false; app.folder = true })
+        RowItem("تحديث التطبيق", "download", up?.rel?.let { "الإصدار ${it.version} متوفر" } ?: "الإصدار ${org.ghiras.app.BuildConfig.VERSION_NAME}", divider = true, onClick = { app.me = false; app.update = true })
+        RowItem("الوضع الليلي", if (app.dark) "sun" else "moon", divider = true, onClick = app::toggleDark, trailing = { Toggle(app.dark) })
         RowItem("تسجيل الخروج", "logout", divider = true, onClick = { app.me = false; app.cloud.logout(false) })
     }
 }
@@ -235,18 +243,5 @@ private fun Pending(r: Route) {
         TypeIc(r.icon, size = 64.dp)
         T(r.title, Modifier.padding(top = 16.dp), size = F.f500, weight = FontWeight.Medium)
         T("يُبنى هذا القسم في المرحلة التالية", color = P.ink2)
-    }
-}
-
-// لافتة تحديث RTL حين يُنشر إصدار أحدث في version.json (حقل android)
-@Composable
-private fun UpdateBanner() {
-    val p = P; val ctx = androidx.compose.ui.platform.LocalContext.current
-    val upd by produceState<Pair<String, String>?>(null) { value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { org.ghiras.app.data.Updates.check() } }
-    var hide by remember { mutableStateOf(false) }
-    val u = upd ?: return; if (hide) return
-    Row(Modifier.padding(horizontal = 16.dp, vertical = 6.dp).fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(p.brand.copy(.12f)).padding(start = 14.dp, end = 6.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Ic("download", 18.dp, p.brandInk); T("إصدار جديد ${u.first} متاح", Modifier.weight(1f), size = F.f200, weight = FontWeight.Medium)
-        Btn("تحديث", { openUrl(ctx, u.second) }, small = true); SquareBtn("x", { hide = true }, "إخفاء")
     }
 }
