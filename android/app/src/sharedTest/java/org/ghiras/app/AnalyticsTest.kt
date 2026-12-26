@@ -52,6 +52,6 @@ class AnalyticsTest {
         val names = java.util.zip.ZipFile(x).use { z -> z.entries().toList().map { it.name } }; assertTrue("xl/worksheets/sheet1.xml" in names)
         val pg = org.ghiras.app.core.Docs.pages(ctx, d.copy(sections = d.sections + List(3) { i -> d.sections[0].copy(title = "جدول ${i + 2}", rows = List(18) { listOf("مستفيد رقم $it", it * 10.0) }) }))
         assertTrue(pg.size >= 2)
-        System.getenv("SHOTS_DIR")?.let { dir -> java.io.FileOutputStream(java.io.File(dir, "n_pdf_p1.png")).use { pg[0].compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) } }
+        System.getenv("SHOTS_DIR")?.takeIf { it.isNotEmpty() }?.let { dir -> java.io.FileOutputStream(java.io.File(dir, "n_pdf_p1.png")).use { pg[0].compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) } }
     }
 }
