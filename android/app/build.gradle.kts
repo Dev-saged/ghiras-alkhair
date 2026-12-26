@@ -58,6 +58,8 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     kotlinOptions { jvmTarget = "17" }
+    // فاحص LiveData في lifecycle 2.9 يتعطل مع lint هذا الإصدار؛ لا نستعمل LiveData
+    lint { disable += "NullSafeMutableLiveData" }
     buildFeatures { compose = true; buildConfig = true }
     sourceSets { getByName("test").java.srcDir("src/sharedTest/java"); getByName("androidTest").java.srcDir("src/sharedTest/java") }
     testOptions { unitTests.isReturnDefaultValues = true; unitTests.isIncludeAndroidResources = true; unitTests.all { it.environment("SHOTS_DIR", System.getenv("SHOTS_DIR") ?: ""); System.getenv("ROBOLECTRIC_DEPS")?.let { d -> it.systemProperty("robolectric.offline", "true"); it.systemProperty("robolectric.dependency.dir", d) } } }

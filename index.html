@@ -995,6 +995,7 @@ details.adv[open] summary{margin-block-end:8px}
 .cc-kpis[data-n="3"] .kpi-s{display:none}
 .cc-kpis[data-n="3"] .kpi-v{font-size:var(--fs-600)}
 .cc-kpis[data-n="1"] .kpis{grid-template-columns:1fr}
+.cc-kpis[data-n="2"] .kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
 @media (min-width:1000px){.view.cc{grid-template-columns:1fr 1fr;align-items:start}.view.cc>.board-wrap,.view.cc>.cc-kpis,.view.cc>.cc-card:has(.cc-acts),.view.cc[data-role=viewer]>.hero-m,.view.cc[data-role=officer]>.cc-card{grid-column:1/-1}.view.cc .cc-acts{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media (prefers-reduced-motion:reduce){.cc-acts a,.cc-acts button,.cc-q a{transition:none}.cc-calm path{animation:none;stroke-dashoffset:0}}
 
@@ -1196,7 +1197,7 @@ details.adv[open] summary{margin-block-end:8px}
 <script>
 'use strict';
 /* ══════════ ١ الثوابت ══════════ */
-const APP_VERSION='3.0.0';
+const APP_VERSION='3.1.0';
 // إعداد السحابة الثابت: يتصل كل جهاز تلقائياً
 const CLOUD_PRESET=Object.freeze({project:'ghiras-alkhair',apiKey:'AIzaSyCmVmQHkelH4t6-STrbBr9CXOb14xuEg8c',worker:'https://ghiras-worker.dev-mr07.workers.dev',org:'ghras'});
 const LITE=document.documentElement.dataset.lite==='1';
@@ -1592,7 +1593,7 @@ const ACTIONS={
   'dismiss-update':()=>{const u=ui.update.peek();if(u){storage.set(APP.keys.dismissed,u.version);ui.update.set({...u})}},
   'skip':()=>$('#main').focus(),
   'reload':()=>location.reload(),
-  'net-info':()=>toast(ui.online.peek()?'متصل بالشبكة — البيانات محفوظة على الجهاز':'دون اتصال — كل التعديلات تُحفظ محلياً',ui.online.peek()?'info':'warn'),
+  'net-info':()=>ui.online.peek()&&typeof Cloud!=='undefined'&&Cloud.cfg.peek()&&repo.session.peek()?ACTIONS['sync-now']():toast(ui.online.peek()?'متصل بالشبكة — البيانات محفوظة على الجهاز':'دون اتصال — كل التعديلات تُحفظ محلياً',ui.online.peek()?'info':'warn'),
 };
 document.addEventListener('click',e=>{
   const t=e.target.closest('[data-act]');
@@ -6327,7 +6328,10 @@ const Cloud=(()=>{
   const pulseW=cnt=>({update:{name:dname('meta','pulse'),fields:{}},updateMask:{fieldPaths:[]},updateTransforms:Object.entries(cnt).filter(([,n])=>n).map(([k,n])=>({fieldPath:k,increment:FV.i(n)}))});
   let rejected=0;
   // رفض قاعدة لكتابة بعينها لا يوقف المزامنة؛ يُتحقق أولاً أن الجلسة ما زالت قائمة
-  async function tryCommit(writes){try{await commit(writes);return true}catch(e){if(e.status!==403)throw e;await W('/v1/session',{session:wses});return false}}
+  // ما يرفضه الخادم لعلة في السجل نفسه (400/413) يُعزل ويبقى في الطابور بدل أن يوقف كل المزامنة؛ يُعاد بعد 6 ساعات أو بمزامنة يدوية
+  const stuck=new Map(),stuckNow=q=>{const t=stuck.get(q);if(!t)return false;if(Date.now()-t>6*3600e3){stuck.delete(q);return false}return true};let owner=null,badSeq=null;
+  const hold=w=>{for(const x of w)for(const q of owner?.get(x.update?.name)||[]){stuck.set(q,Date.now());badSeq?.add(q)}};
+  async function tryCommit(writes){try{await commit(writes);return true}catch(e){if(e.status===400||e.status===413){if(writes.length<=2)hold(writes);return false}if(e.status!==403)throw e;await W('/v1/session',{session:wses});return false}}
   const withPulse=(part,cnt)=>{const c={};for(const w of part){const coll=w.update?.name?.split('/').slice(-2,-1)[0];if(coll&&cnt[coll]!==undefined)c[coll]=(c[coll]||0)+1}return[...part,...(Object.keys(c).length?[pulseW(c)]:[])]};
   async function flush(writes,cnt){for(let i=0;i<writes.length;i+=60){const part=writes.slice(i,i+60);if(await tryCommit(withPulse(part,cnt)))continue;for(const w of part)if(!(await tryCommit(withPulse([w],cnt))))rejected++}}
   // كتابة جزئية لوثيقة يتيم: s={o,g,h,kids} ما تغيّر فقط؛ وb=حزمة كاملة (رفع كامل/ترقية) فتُكتب كل الحقول وتُمحى الصيغة القديمة `d`
@@ -6419,21 +6423,22 @@ const Cloud=(()=>{
   }
   // مرحلتان: البيانات أولاً (دفعات كبيرة)، ثم الصور (دفعات صغيرة) بعد السحب فلا تؤخّر الصور ظهور البيانات عند الآخرين
   async function push(stage='data'){
-    const isM=stage==='media',q=await repo.syncPeek(isM?4:400,e=>isM?e.store==='media':e.store!=='media');if(!q.length)return{n:0,acked:0};
+    const isM=stage==='media',q=await repo.syncPeek(isM?4:400,e=>(isM?e.store==='media':e.store!=='media')&&!stuckNow(e.seq));if(!q.length)return{n:0,acked:0};
+    owner=new Map();badSeq=new Set();const own=(c,id,q)=>{const k=dname(c,id),a=owner.get(k);a?a.push(q):owner.set(k,[q])};
     const role=repo.role,oids=new Map(),flat=new Map(),media=new Map(),users=new Set(),subs=new Set();
     const slot=id=>{let x=oids.get(id);if(!x)oids.set(id,x={o:0,g:0,h:'',kids:new Map()});return x};
     for(const e of q){
       if(e.store==='users')users.add(e.id);
       else if(!canPush(role,e.store,String(e.id)))continue;
       else if(CLOUD_BUNDLE.has(e.store))for(const id of await repo.orphanRefs(e.store,e.id)){
-        const x=slot(id);
+        const x=slot(id);own('orphans',id,e.seq);
         if(e.store==='orphans'){x.o=1;if(e.hlc>x.h)x.h=e.hlc}
         else if(e.store==='guardians')x.g=1;
         else x.kids.set(e.store+'\u0001'+e.id,{s:e.store,id:e.id,h:e.hlc});
       }
-      else if(e.store==='media')media.set(e.id,e.hlc);
-      else if(e.store==='selfSubs')subs.add(e.id);
-      else if(CLOUD_FLAT.includes(e.store))flat.set(`${e.store}\u0001${e.id}`,e);
+      else if(e.store==='media'){media.set(e.id,e.hlc);own('mediaIdx',e.id,e.seq)}
+      else if(e.store==='selfSubs'){subs.add(e.id);own('selfSubs',e.id,e.seq)}
+      else if(CLOUD_FLAT.includes(e.store)){flat.set(`${e.store}\u0001${e.id}`,e);own(e.store,String(e.id),e.seq)}
     }
     const writes=[];evq=isM?null:[];
     for(const[id,x] of oids){const w=await orphanWrite(id,x);if(w)writes.push(w)}
@@ -6441,13 +6446,13 @@ const Cloud=(()=>{
     for(const id of subs){const sb=await repo.selfSub(id);if(sb)writes.push(up('selfSubs',id,{d:FV.s(JSON.stringify(sb)),h:FV.s(sb._hlc),oid:FV.s(id)}))}
     await flush(writes,{orphans:0,selfSubs:0,...Object.fromEntries(CLOUD_FLAT.map(s=>[s,0]))});
     {const ev=evq||[];evq=null;notify(ev)}
-    for(const[id,h] of media)if(!(await tryCommit(await mediaWrites(id,h))))rejected++;
+    for(const[id,h] of media)try{if(!(await tryCommit(await mediaWrites(id,h))))rejected++}catch(e){if(![400,404,409,413,415].includes(e.status))throw e;hold([{update:{name:dname('mediaIdx',id)}}]);rejected++}
     // رفض حسابات المستخدمين لا يوقف بقية الرفع ولا السحب؛ تبقى في الطابور وتُعاد لاحقاً
-    const held=new Set();
+    const held=badSeq;
     if(users.size){try{await pushUsers(users)}catch(e){if(e.code!=='FORBIDDEN')throw e;for(const x of q)if(x.store==='users')held.add(x.seq);rejected++}}
     const acked=q.filter(e=>!held.has(e.seq)).map(e=>e.seq);
     await repo.syncAck(acked);
-    return{n:q.length,acked:acked.length};
+    return{n:q.length,acked:acked.length||(held.size?1:0)};
   }
   // رفع سجل التدقيق: وثيقة لكل صف بمعرّف الـHLC (فريد لكل جهاز)؛ رفض القواعد يؤجّل المحاولة نصف ساعة ولا يوقف المزامنة
   let auditHold=0,minV='',tokUid='';
@@ -6598,6 +6603,7 @@ const Cloud=(()=>{
   // طلب مزامنة أثناء مزامنة جارية لا يضيع: تُعاد دورة واحدة بعدها لتلتقط ما أُضيف إلى الطابور بعد قراءته
   let again=false;
   function sync(o={}){
+    if(o.retry)stuck.clear();
     if(busy){again=true;return busy}
     if(!C()||!tok||!repo.session.peek())return Promise.resolve(0);
     if(!ui.online.peek()){set({status:'offline'});return Promise.resolve(0)}
@@ -6660,8 +6666,12 @@ const Cloud=(()=>{
     if(await repo.reconcileCreds(r,kek)!=='ok'){stop();set({status:'mismatch',msg:''});throw new CloudError('MISMATCH')}
     memAuth=auth;return r;
   }
+  // فشل أول اتصال (شبكة ضعيفة أو خادم مشغول) يُعاد وحده بتباعد متزايد؛ كان ينتظر حدث «online» أو إعادة تحميل الصفحة
+  let startT=0,startN=0;
+  const restart=()=>{clearTimeout(startT);startT=setTimeout(()=>{const s=repo.session.peek();if(s&&!tok&&held)start(s)},Math.min(5000*2**startN++,120000))};
   async function start(s){
     if(!C()||!s||tok)return tok?loop():undefined;
+    clearTimeout(startT);
     const a=repo.takeAuth(),pw=takePrime();if(a)held=a.auth;
     const auth=held||null;
     if(!auth&&!pw){set({status:'idle',msg:'اضغط «اتصال» لتفعيل المزامنة'});return}
@@ -6672,9 +6682,9 @@ const Cloud=(()=>{
     }catch(e){
       if(e.code==='MISMATCH')return;
       if(e.code==='SUSPENDED'){stop();await repo.markSuspended().catch(()=>{});await repo.logout();toast(WERR.SUSPENDED,'error',9000);return}
-      set({status:e.code==='BAD_CREDENTIALS'?'auth':e.status===0?'offline':'error',msg:e.code==='BAD_CREDENTIALS'?'':e.message});return;
+      set({status:e.code==='BAD_CREDENTIALS'?'auth':e.status===0?'offline':'error',msg:e.code==='BAD_CREDENTIALS'?'':e.message});if(e.status===0||e.status===429||e.status>=500)restart();return;
     }
-    loop();
+    startN=0;loop();
   }
   async function connect(password){
     const s=repo.session.peek();if(!s)throw new CloudError('UNAUTHENTICATED');
@@ -6773,7 +6783,7 @@ const Cloud=(()=>{
   async function revealRemote(userId){const r=await W('/v1/creds/get',{session:wses,id:userId});return{tempEnc:r.tempEnc||'',pwEnc:r.pwEnc||'',mustChange:!!r.mustChange}}
   effect(()=>{const s=repo.session();queueMicrotask(()=>{if(!s){stop();memAuth=held=prim=null;return}if(!s.user.mustChange)start(s)})});
   effect(()=>{['orphans','sponsorships','aid','followups','wallets','guardians','orphanDonor','media','donors','aidTypes','currencies','fxRates','letterheads','changeRequests','users','settings','staff','staffPay','projects','expenses'].forEach(n=>repo.rev(n)());if(repo.session.peek())repo.syncCount().then(n=>set({pending:n})).catch(()=>{});if(tok)later()});
-  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&tok){idle=0;later(300);arm()}});
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)return;if(tok){idle=0;later(300);arm()}else{const s=repo.session.peek();if(s&&held&&['offline','error'].includes(state.peek().status)){startN=0;start(s)}}});
   for(const ev of ['focus','pageshow'])addEventListener(ev,()=>{if(tok&&!document.hidden){idle=0;later(300);arm()}});
   // لمسة المستخدم تُعيد السحب السريع؛ وإن كان الجهاز متباطئاً تُجرى مزامنة فورية ليرى أحدث البيانات
   const act=()=>{const t=Date.now();if(t-lastAct<4000||!tok)return;lastAct=t;const was=idle>=3;idle=0;if(was){clearTimeout(pushT);pushT=setTimeout(()=>sync(),200)}arm()};
@@ -6784,6 +6794,8 @@ const Cloud=(()=>{
 
 /* ══════════ ٤٠ السحابة: الواجهات والحسابات وبوابة اليتيم ══════════ */
 // مؤشر التغييرات غير المرفوعة في الشريط العلوي
+// الشارة تصف السحابة لا الشبكة وحدها: «متصل» تعني أن البيانات تصل فعلاً
+effect(()=>{const st=Cloud.state().status,on=ui.online();if(!on||!Cloud.cfg())return;const bad=['error','offline','auth','mismatch','outdated'].includes(st);$$('.net').forEach(n=>{n.dataset.state=bad?'offline':'online';const l=$('.net-l',n);if(l)l.textContent=bad?'السحابة متعذّرة':'متصل'})});
 effect(()=>{
   const st=Cloud.state(),c=$('#sync-chip');if(!c)return;
   const on=!!Cloud.cfg()&&!!repo.session(),n=st.pending|0,bad=st.status==='error'||st.status==='auth';
@@ -6796,7 +6808,7 @@ Object.assign(ACTIONS,{
   async 'sync-now'(){
     if(!Cloud.linked){const s=Cloud.state.peek();return toast(s.status==='auth'?'كلمة المرور على هذا الجهاز لا تطابق السحابة؛ افتح الإعدادات ← المزامنة':'السحابة غير متصلة؛ افتح الإعدادات ← المزامنة ثم «اتصال»','warn',5000)}
     if(!ui.online.peek())return toast('دون اتصال — ستُرفع التغييرات تلقائياً عند عودة الشبكة','warn');
-    await Cloud.sync();const n=(await repo.syncCount().catch(()=>0));toast(n?`بقي ${nf.format(n)} تغيير معلّق`:'تمت المزامنة','ok')
+    await Cloud.sync({retry:1});const n=(await repo.syncCount().catch(()=>0)),bad=Cloud.state.peek().status!=='ok';toast(bad?'تعذّر الوصول للسحابة؛ نعيد المحاولة وحدنا':n?`بقي ${nf.format(n)} تغيير معلّق`:'تمت المزامنة',bad?'warn':'ok')
   }
 });
 // تحذير قبل الخروج إن وُجدت تغييرات غير مرفوعة
