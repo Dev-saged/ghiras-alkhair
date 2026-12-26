@@ -37,6 +37,7 @@ import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.contentDescription
@@ -111,8 +112,10 @@ fun Modifier.webShadow(shape: Shape, vararg layers: Sh) = drawBehind {
         val sp = l.spread.toPx()
         c.save(); c.translate(0f, l.dy.toPx())
         val r = outline.bounds.let { androidx.compose.ui.geometry.Rect(it.left - sp, it.top - sp, it.right + sp, it.bottom + sp) }
-        val cr = (outline as? Outline.Rounded)?.roundRect?.topLeftCornerRadius?.x ?: 0f
-        c.drawRoundRect(r.left, r.top, r.right, r.bottom, cr + sp, cr + sp, paint)
+        // لكل زاوية نصف قطرها (زوايا الهوية غير متساوية)
+        val rr = (outline as? Outline.Rounded)?.roundRect
+        fun k(q: androidx.compose.ui.geometry.CornerRadius) = androidx.compose.ui.geometry.CornerRadius((q.x + sp).coerceAtLeast(0f))
+        c.drawPath(Path().apply { if (rr == null) addRect(r) else addRoundRect(androidx.compose.ui.geometry.RoundRect(r, k(rr.topLeftCornerRadius), k(rr.topRightCornerRadius), k(rr.bottomRightCornerRadius), k(rr.bottomLeftCornerRadius))) }, paint)
         c.restore()
     }
 }
@@ -201,7 +204,7 @@ fun Btn(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, kind: 
             horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically,
         ) {
             if (busy) Spinner(fg, 18.dp) else icon?.let { Ic(it, 18.dp, fg) }
-            T(text, Modifier.weight(1f, fill = false), size = if (small) F.f200 else F.f300, weight = FontWeight.SemiBold, color = fg, maxLines = 1)
+            T(text, Modifier.weight(1f, fill = false), size = if (small) F.f200 else F.f300, weight = FontWeight.SemiBold, color = fg, maxLines = 2, align = TextAlign.Center, lineHeight = (if (small) F.f200 else F.f300) * 1.35f)
             trailing?.let { Ic(it, 18.dp, fg) }
         }
     }
@@ -358,8 +361,11 @@ fun Field(
             keyboardActions = KeyboardActions(onAny = { onIme() }),
         )
         val ty = with(LocalDensity.current) { (-11).dp.toPx() } * lift
-        T(label, Modifier.align(Alignment.TopStart).padding(start = 17.dp, top = 18.dp).graphicsLayer { translationY = ty; val s = 1f - .24f * lift; scaleX = s; scaleY = s; transformOrigin = TransformOrigin(1f, 0f) },
-            size = F.f300, color = if (up) p.brandInk else p.ink2)
+        T(label, Modifier.align(Alignment.TopStart).padding(start = 17.dp, top = 18.dp, end = 12.dp)
+            // سطر واحد دائماً: يأخذ العرض الذي يتيحه تصغيره حين يرتفع، فلا يركب فوق القيمة
+            .layout { m, c -> val pl = m.measure(c.copy(minWidth = 0, maxWidth = (c.maxWidth / (1f - .24f * lift)).toInt())); layout(minOf(pl.width, c.maxWidth), pl.height) { pl.placeRelative(0, 0) } }
+            .graphicsLayer { translationY = ty; val s = 1f - .24f * lift; scaleX = s; scaleY = s; transformOrigin = TransformOrigin(1f, 0f) },
+            size = F.f300, color = if (up) p.brandInk else p.ink2, maxLines = 1)
         if (password) Box(Modifier.align(Alignment.TopEnd).padding(top = 7.dp, end = 6.dp).size(44.dp).clip(RoundedCornerShape(12.dp)).pressable({ shown = !shown }, .92f), Alignment.Center) {
             Ic(if (shown) "eye-off" else "eye", 22.dp, p.ink2)
         }

@@ -57,4 +57,12 @@ class NewScreensTest {
     @Test @Config(qualifiers = "w1000dp-h700dp-mdpi") fun tabletHome() = shot("s_tab_home", "لمحة", up = rel(UpPhase.Loading, 1_900_000))
     @Test @Config(qualifiers = "w1000dp-h700dp-mdpi") fun tabletOrphans() = shot("s_tab_orphans", "غير مكتمل") { it.route = "orphans" }
     @Test @Config(qualifiers = "w780dp-h360dp-land-xhdpi") fun landscape() = shot("s_land_up", "نزّل", up = rel(UpPhase.Found, 0)) { it.update = true }
+    @Test @Config(qualifiers = "w320dp-h700dp-xhdpi") fun tinyGate() = shot("s_320_gate", "تسجيل الدخول") { it.cloud.user.value = null }
+    @Test fun bigFontGate() { RuntimeEnvironment.setFontScale(1.6f); shot("s_f160_gate", "تسجيل الدخول") { it.cloud.user.value = null } }
+    @Test @Config(qualifiers = "w320dp-h900dp-xhdpi") fun tinySettings() = shot("s_320_settings", "تحديث التطبيق") { it.route = "settings" }
+    @Test @Config(qualifiers = "w320dp-h900dp-xhdpi") fun tinySponsor() = shot("s_320_sponsor", "تسجيل جماعي") { it.route = "sponsorships" }
+    @Test @Config(qualifiers = "w320dp-h900dp-xhdpi") fun tinyProfile() = shot("s_320_profile", "بيانات الطفل") { it.route = "orphans"; it.sub = "o:o4" }
+    @Test @Config(qualifiers = "w320dp-h900dp-xhdpi") fun tinyReports() = shot("s_320_reports", "الاستلام") { it.route = "reports" }
+    @Test @Config(qualifiers = "w320dp-h900dp-xhdpi") fun tinyBackup() = shot("s_320_backup", "نسخة على الهاتف") { it.route = "backup" }
+    @Test fun bigFontSponsor() { RuntimeEnvironment.setFontScale(1.6f); shot("s_f160_sponsor", "تسجيل جماعي") { it.route = "sponsorships" } }
 }
