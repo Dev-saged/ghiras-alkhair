@@ -12,18 +12,17 @@ import org.junit.Assert.*
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
+import androidx.test.ext.junit.runners.AndroidJUnit4
 import java.io.File
 import org.ghiras.app.FakeCloud.Companion.count
 import org.ghiras.app.FakeCloud.Companion.row
 
 // محرك المزامنة والمجلد والتحديث أمام خادم محلي يحاكي الـWorker وFirestore وأعطالهما
-@RunWith(RobolectricTestRunner::class)
-@org.robolectric.annotation.Config(sdk = [34], application = Application::class)
+@RunWith(AndroidJUnit4::class)
 class SyncTest {
     private lateinit var srv: FakeCloud; private lateinit var c: Cloud
     private val ctx get() = ApplicationProvider.getApplicationContext<Application>(); private val file get() = srv.file; private val commits get() = srv.commits; private val puts get() = srv.puts
-    @Before fun up() { Folder.root(ctx).deleteRecursively(); srv = FakeCloud(); c = Cloud(ctx, srv.endpoints, MemSecrets().apply { put("session", FakeCloud.session()) }); assertTrue(c.restore()) }
+    @Before fun up() { TestEnv.clean(); Folder.root(ctx).deleteRecursively(); srv = FakeCloud(); c = Cloud(ctx, srv.endpoints, MemSecrets().apply { put("session", FakeCloud.session()) }); assertTrue(c.restore()) }
     @After fun stop() { srv.stop() }
     private fun go(manual: Boolean = false) = runBlocking { c.sync(manual) }
     private fun donor(n: String) = c.repo.save("donors", mapOf("name" to n, "kind" to "individual", "active" to 1))

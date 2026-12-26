@@ -125,10 +125,11 @@ class Updater(private val ctx: Context) {
 
     // الملف يجب أن يكون التطبيق نفسه، بإصدار أعلى، وبمفتاح التوقيع نفسه
     @Suppress("DEPRECATION") private fun verify(f: File) {
-        val pm = ctx.packageManager; val fl = if (Build.VERSION.SDK_INT >= 28) PackageManager.GET_SIGNING_CERTIFICATES else PackageManager.GET_SIGNATURES
+        val pm = ctx.packageManager; val fl = PackageManager.GET_SIGNATURES or if (Build.VERSION.SDK_INT >= 28) PackageManager.GET_SIGNING_CERTIFICATES else 0
         val a = pm.getPackageArchiveInfo(f.path, fl); val me = pm.getPackageInfo(ctx.packageName, fl)
-        fun certs(x: android.content.pm.PackageInfo) = (if (Build.VERSION.SDK_INT >= 28) x.signingInfo?.let { if (it.hasMultipleSigners()) it.apkContentsSigners else it.signingCertificateHistory } else x.signatures)?.map { it.toCharsString() }?.toSet().orEmpty()
-        val bad = a == null || a.packageName != ctx.packageName || (Build.VERSION.SDK_INT >= 28 && (certs(a).isEmpty() || certs(a).intersect(certs(me)).isEmpty()))
+        // أندرويد 9 و10 يُرجعان signingInfo فارغاً لملف APK؛ فيُقرأ التوقيع من signatures
+        fun certs(x: android.content.pm.PackageInfo) = ((if (Build.VERSION.SDK_INT >= 28) x.signingInfo?.let { if (it.hasMultipleSigners()) it.apkContentsSigners else it.signingCertificateHistory } else null) ?: x.signatures)?.map { it.toCharsString() }?.toSet().orEmpty()
+        val bad = a == null || a.packageName != ctx.packageName || certs(a).intersect(certs(me)).isEmpty()
         if (bad) { f.delete(); throw SecurityException("ملف التحديث غير موقّع من الجمعية؛ حُذف") }
     }
 

@@ -6,12 +6,11 @@ import org.ghiras.app.data.*
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
-import org.robolectric.annotation.Config as RConfig
+import androidx.test.ext.junit.runners.AndroidJUnit4
 
-@RunWith(RobolectricTestRunner::class)
-@RConfig(sdk = [34], application = Application::class)
+@RunWith(AndroidJUnit4::class)
 class OrphansTest {
+    @org.junit.Before fun clean() = TestEnv.clean()
     private val mem = object : Secrets { val m = HashMap<String, String>(); override fun put(name: String, value: String?) { if (value == null) m.remove(name) else m[name] = value }; override fun get(name: String) = m[name]; override fun clear() = m.clear() }
     private fun cloud(role: String = "admin") = Cloud(ApplicationProvider.getApplicationContext(), Endpoints(worker = "http://127.0.0.1:9"), mem).also { it.offlineSession(User("u1", "u", "ساجد", role, ""), ByteArray(32) { 7 }) }
     private val full = mapOf("nameAr" to "محمد أحمد", "nid" to "401234562", "dob" to "2015-03-04", "martyrName" to "أحمد", "martyrDate" to "2023-11-01", "guardianName" to "أم محمد", "guardianRelation" to "mother",

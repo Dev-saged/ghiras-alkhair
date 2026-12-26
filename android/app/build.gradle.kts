@@ -11,6 +11,7 @@ plugins {
 val appVersion: String = System.getenv("APP_VERSION") ?: Regex("\"version\"\\s*:\\s*\"([0-9.]+)\"").find(rootProject.file("../version.json").readText())!!.groupValues[1]
 val signing = Properties().apply { rootProject.file("keystore.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) } }
 
+val vectors = layout.buildDirectory.dir("contract-vectors").get().asFile.also { d -> d.mkdirs(); file("../../contract/vectors.json").copyTo(d.resolve("vectors.json"), overwrite = true) }
 android {
     namespace = "org.ghiras.app"
     compileSdk = 35
@@ -61,7 +62,8 @@ android {
     // فاحص LiveData في lifecycle 2.9 يتعطل مع lint هذا الإصدار؛ لا نستعمل LiveData
     lint { disable += "NullSafeMutableLiveData" }
     buildFeatures { compose = true; buildConfig = true }
-    sourceSets { getByName("test").java.srcDir("src/sharedTest/java"); getByName("androidTest").java.srcDir("src/sharedTest/java") }
+    // اختبارات المنطق والعقد والمزامنة تعمل على الحاسوب وعلى أندرويد نفسه (تختلف محركاتهما: التعابير النمطية، SQLite، التشفير)
+    sourceSets { for (t in listOf("test", "androidTest")) getByName(t) { java.srcDir("src/sharedTest/java"); resources.srcDir(vectors) } }
     testOptions { unitTests.isReturnDefaultValues = true; unitTests.isIncludeAndroidResources = true; unitTests.all { it.environment("SHOTS_DIR", System.getenv("SHOTS_DIR") ?: ""); System.getenv("ROBOLECTRIC_DEPS")?.let { d -> it.systemProperty("robolectric.offline", "true"); it.systemProperty("robolectric.dependency.dir", d) } } }
 }
 
@@ -84,6 +86,7 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303")
+    testImplementation("androidx.test.ext:junit:1.2.1")
     testImplementation("org.robolectric:robolectric:4.14.1")
     testImplementation("androidx.test:core:1.6.1")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.10.2")
