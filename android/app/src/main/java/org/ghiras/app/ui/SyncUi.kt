@@ -78,7 +78,7 @@ fun SyncSheet(app: AppState) {
         }
         val pm = remember { ctx.getSystemService(PowerManager::class.java) }; var free by remember { mutableStateOf(pm.isIgnoringBatteryOptimizations(ctx.packageName)) }
         val batt = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { free = pm.isIgnoringBatteryOptimizations(ctx.packageName) }
-        ListBox { RowItem("العمل في الخلفية", "wand", if (free) "مسموح دائماً" else "بعض الهواتف توقف المزامنة لتوفير البطارية. اختر «${org.ghiras.app.Config.NAME}» ثم «غير مقيّد»", onClick = { runCatching { batt.launch(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) } }, trailing = { Chip(if (free) "مسموح" else "افتح", tone = if (free) Tone.Ok else Tone.Neutral) }) }
+        ListBox { RowItem("العمل في الخلفية", "battery", if (free) "مسموح دائماً" else "بعض الهواتف توقف المزامنة لتوفير البطارية. اختر «${org.ghiras.app.Config.NAME}» ثم «غير مقيّد»", onClick = { runCatching { batt.launch(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) } }, trailing = { Chip(if (free) "مسموح" else "افتح", tone = if (free) Tone.Ok else Tone.Neutral) }) }
     }
 }
 
@@ -111,10 +111,10 @@ fun FolderSheet(app: AppState) {
     val where = remember { runCatching { Folder.shown(ctx) }.getOrDefault("") }; val ic = mapOf(Folder.Kind.Docs to "doc", Folder.Kind.Photos to "image", Folder.Kind.Pending to "cloud-up", Folder.Kind.Backup to "backup", Folder.Kind.Updates to "download")
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         T("كل ملفات التطبيق في مكان واحد، تجده من تطبيق الملفات:", size = F.f200, color = p.ink2)
-        Row(Modifier.fillMaxWidth().clip(webShape(18.dp, 6.dp)).background(p.card2).padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) { Ic("project", 22.dp, p.brandInk); T(where, Modifier.weight(1f), weight = FontWeight.Medium) }
+        Row(Modifier.fillMaxWidth().clip(webShape(18.dp, 6.dp)).background(p.card2).padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) { Ic("folder", 22.dp, p.brandInk); T(where, Modifier.weight(1f), weight = FontWeight.Medium) }
         ListBox { Folder.Kind.entries.forEachIndexed { i, k -> val st = stats?.firstOrNull { it.kind == k }
             RowItem(k.dir, ic[k], k.note, divider = i > 0, trailing = { Column(horizontalAlignment = Alignment.End) { T(if (st == null) "…" else if (st.count == 0) "فارغ" else "${st.count} ملف", size = F.f200, weight = FontWeight.Medium); if (st != null && st.count > 0) T(Folder.size(st.bytes), size = F.f100, color = p.ink2) } }) } }
-        Btn("افتح المجلد", { if (!openFolder(ctx)) toast.show("افتح تطبيق «الملفات» واتبع المسار أعلاه", "warn") }, Modifier.fillMaxWidth(), icon = "project")
+        Btn("افتح المجلد", { if (!openFolder(ctx)) toast.show("افتح تطبيق «الملفات» واتبع المسار أعلاه", "warn") }, Modifier.fillMaxWidth(), icon = "folder")
         if (app.cloud.user.value?.staff == true) BackupActions(app) { tick++ }
     }
 }

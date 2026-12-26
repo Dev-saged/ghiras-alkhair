@@ -72,10 +72,17 @@ fun T(
     ).let { if (brush != null) it.copy(brush = brush) else it },
 )
 
+// نص داخل إطار ثابت (الشريط السفلي، الحرف الرمزي): يكبر مع خط النظام حتى 1.25 فلا يُقصّ
+@Composable fun fixed(sp: Float, max: Float = 1.25f): TextUnit { val f = LocalDensity.current.fontScale; return (if (f > max) sp * max / f else sp).sp }
+
 // ── الأيقونات: نفس رموز الموقع بخط 1.8 ──
+private val APP_ICONS = mapOf(
+    "folder" to listOf(WebIconData.P("M3.5 18V6.6a1.6 1.6 0 0 1 1.6-1.6h4.1l2.3 2.6h7.4a1.6 1.6 0 0 1 1.6 1.6V18a1.6 1.6 0 0 1-1.6 1.6H5.1A1.6 1.6 0 0 1 3.5 18Z"), WebIconData.P("M10 16.6c0-3 1.9-4.8 4.8-4.8 0 3-1.9 4.8-4.8 4.8Z")),
+    "battery" to listOf(WebIconData.P("M5 8h11.5A1.5 1.5 0 0 1 18 9.500v5a1.500 1.500 0 0 1-1.500 1.500H5a1.500 1.500 0 0 1-1.500-1.500v-5A1.500 1.500 0 0 1 5 8Z"), WebIconData.P("M20.500 10.700v2.600"), WebIconData.P("M8 14c0-2.400 1.500-3.900 3.900-3.900 0 2.400-1.500 3.900-3.900 3.900Z")),
+)
 private val iconCache = HashMap<String, ImageVector>()
 fun webVector(name: String, stroke: Float = 1.8f): ImageVector = iconCache.getOrPut("$name|$stroke") {
-    val parts = WebIconData.map[name] ?: WebIconData.map.getValue("info")
+    val parts = WebIconData.map[name] ?: APP_ICONS[name] ?: WebIconData.map.getValue("info")
     ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f).apply {
         for (p in parts) addPath(
             PathParser().parsePathString(p.d).toNodes(),
@@ -225,12 +232,12 @@ enum class Tone { Neutral, Ok, Warn, Bad, Info }
 fun toneColor(t: Tone) = when (t) { Tone.Ok -> P.ok; Tone.Warn -> P.warn; Tone.Bad -> P.danger; Tone.Info -> P.info; Tone.Neutral -> P.ink2 }
 
 @Composable
-fun Chip(text: String, icon: String? = null, tone: Tone = Tone.Neutral, bg: Color? = null, fg: Color? = null, iconTint: Color? = null, minH: Dp = 30.dp, num: Boolean = false, weight: FontWeight = FontWeight.Medium) {
+fun Chip(text: String, icon: String? = null, tone: Tone = Tone.Neutral, bg: Color? = null, fg: Color? = null, iconTint: Color? = null, minH: Dp = 30.dp, num: Boolean = false, weight: FontWeight = FontWeight.Medium, lines: Int = 1) {
     val c = fg ?: toneColor(tone)
     val b = bg ?: if (tone == Tone.Neutral) P.ink.copy(.06f) else c.copy(if (tone == Tone.Warn) .16f else .14f)
     Row(Modifier.heightIn(min = minH).clip(CircleShape).background(b).padding(start = if (icon != null) 10.dp else 12.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         icon?.let { Ic(it, 15.dp, iconTint ?: c) }
-        T(text, size = F.f100, weight = weight, color = c, maxLines = 1, num = num)
+        T(text, size = F.f100, weight = weight, color = c, maxLines = lines, num = num)
     }
 }
 
@@ -315,7 +322,7 @@ fun Avatar(name: String, role: String, size: Dp = 44.dp, modifier: Modifier = Mo
     }
     val r = when { size >= 64.dp -> 20.dp; size <= 38.dp -> 12.dp; else -> 14.dp }
     Box(modifier.size(size).clip(webShape(r, 5.dp)).background(Brush.linearGradient(listOf(a, b), Offset.Zero, Offset.Infinite)), Alignment.Center) {
-        T(name.trim().firstOrNull()?.toString() ?: "؟", size = (size.value * .4f).sp, weight = FontWeight.Bold, color = Raw.pine950)
+        T(name.trim().firstOrNull()?.toString() ?: "؟", size = fixed(size.value * .4f, 1f), weight = FontWeight.Bold, color = Raw.pine950)
     }
 }
 

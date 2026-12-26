@@ -196,7 +196,7 @@ fun SettingsScreen(app: AppState, caps: Caps) {
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) { listOf(0 to "معطّل", 1 to "30 ث", 5 to "5 د", 10 to "10 د", 30 to "30 د").forEach { (m, l) -> ChipBtn(l, lockMin == m) { lockMin = m; st.kv("lockMin", m.toString()) } } }
         SecHeader("المزامنة والملفات")
         ListBox { RowItem(syncTitle(sync), "refresh", syncLineText(sync), onClick = { app.sync = true })
-            RowItem("مجلد التطبيق على الهاتف", "project", "المستندات والصور والنسخ الاحتياطية", divider = true, onClick = { app.folder = true }) }
+            RowItem("مجلد التطبيق على الهاتف", "folder", "المستندات والصور والنسخ الاحتياطية", divider = true, onClick = { app.folder = true }) }
         if (caps.can("finance.write")) {
             SecHeader("المال")
             Column(Modifier.fillMaxWidth().webSurface(webShape(22.dp, 6.dp)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {

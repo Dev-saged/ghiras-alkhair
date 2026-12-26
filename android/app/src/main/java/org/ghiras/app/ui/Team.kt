@@ -34,7 +34,10 @@ fun openUrl(ctx: android.content.Context, url: String) { runCatching { ctx.start
 
 @Composable
 fun SubHead(sub: String, actions: @Composable RowScope.() -> Unit = {}) {
-    Row(Modifier.fillMaxWidth().rise(0), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    // مع الخط الكبير ينزل الزر تحت السطر بدل أن يُقصّ
+    val big = androidx.compose.ui.platform.LocalConfiguration.current.let { it.screenWidthDp / it.fontScale } < 260f
+    if (big) Column(Modifier.fillMaxWidth().rise(0), verticalArrangement = Arrangement.spacedBy(8.dp)) { T(sub, size = F.f300, color = P.ink2); Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { actions() } }
+    else Row(Modifier.fillMaxWidth().rise(0), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         T(sub, Modifier.weight(1f), size = F.f300, color = P.ink2); actions()
     }
 }

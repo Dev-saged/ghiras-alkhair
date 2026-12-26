@@ -7,7 +7,8 @@ plugins {
 }
 
 // نسخة التطبيق من version.json في جذر المستودع (مصدر واحد للويب والأندرويد)
-val appVersion: String = Regex("\"version\"\\s*:\\s*\"([0-9.]+)\"").find(rootProject.file("../version.json").readText())!!.groupValues[1]
+// APP_VERSION: لاختبار الترقية على المحاكي فقط
+val appVersion: String = System.getenv("APP_VERSION") ?: Regex("\"version\"\\s*:\\s*\"([0-9.]+)\"").find(rootProject.file("../version.json").readText())!!.groupValues[1]
 val signing = Properties().apply { rootProject.file("keystore.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) } }
 
 android {

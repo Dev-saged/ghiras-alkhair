@@ -133,7 +133,7 @@ private fun BoardHero(u: User, status: String, pending: Int, modifier: Modifier)
             T("${ROLE_TITLE[u.role] ?: ""} · ${u.name}", size = F.f200, color = Raw.onDark.copy(.75f))
             val (ic, txt, tint) = syncLine(status, pending)
             Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
-                Chip(txt, ic, bg = Color.White.copy(.1f), fg = Raw.onDark3, iconTint = tint, minH = 34.dp)
+                Chip(txt, ic, bg = Color.White.copy(.1f), fg = Raw.onDark3, iconTint = tint, minH = 34.dp, lines = 2)
             }
         }
     }

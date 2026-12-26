@@ -84,7 +84,8 @@ fun rememberInstall(up: Updater): () -> Unit {
     return { if (up.canInstall()) up.install() else { toast.show("اسمح لـ«${Config.NAME}» بتثبيت التحديثات ثم ارجع", "warn"); runCatching { ask.launch(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${ctx.packageName}"))) } } }
 }
 
-@Composable private fun updater(): Updater? = LocalContext.current.applicationContext.let { (it as? App)?.updater }
+val LocalUpdater = staticCompositionLocalOf<Updater?> { null }
+@Composable private fun updater(): Updater? = LocalUpdater.current ?: LocalContext.current.applicationContext.let { (it as? App)?.updater }
 
 // ── الشريط العلوي: يظهر في كل الشاشات حين يتوفر تحديث ──
 @Composable
@@ -98,11 +99,11 @@ fun UpdateBar(app: AppState, up: Updater? = updater()) {
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Sprout(if (s.phase == UpPhase.Ready) 1f else (s.pct / 100f).coerceAtLeast(.28f), Modifier.size(34.dp, 44.dp))
             Column(Modifier.weight(1f)) {
-                T(if (s.phase == UpPhase.Ready) "التحديث ${r.version} جاهز" else "تحديث ${r.version}", size = F.f300, weight = FontWeight.SemiBold, color = Raw.onDark, maxLines = 1, lineHeight = F.f300 * 1.35f)
-                T(if (s.phase == UpPhase.Loading) "يُنزَّل في الخلفية · ${s.pct}%" else s.line(), size = F.f100, color = Raw.leaf300, maxLines = 1, lineHeight = F.f100 * 1.4f)
+                T(if (s.phase == UpPhase.Ready) "التحديث جاهز" else "تحديث ${r.version}", size = F.f300, weight = FontWeight.SemiBold, color = Raw.onDark, maxLines = 1, lineHeight = F.f300 * 1.35f)
+                T(if (s.phase == UpPhase.Loading) "يُنزَّل في الخلفية · ${s.pct}%" else if (s.phase == UpPhase.Ready) r.version else s.line(), size = F.f100, color = Raw.leaf300, maxLines = 1, lineHeight = F.f100 * 1.4f)
             }
             when (s.phase) {
-                UpPhase.Ready -> Btn("ثبّت الآن", install, kind = BtnKind.Leaf, small = true)
+                UpPhase.Ready -> Btn("ثبّت", install, kind = BtnKind.Leaf, small = true)
                 UpPhase.Loading, UpPhase.Waiting -> DarkBtn("pause", "إيقاف مؤقت") { up.pause() }
                 UpPhase.Paused, UpPhase.Failed, UpPhase.Found -> DarkBtn("download", if (s.phase == UpPhase.Paused) "استئناف" else "تنزيل") { up.download(true) }
                 else -> {}
@@ -128,7 +129,7 @@ fun UpdateSheet(app: AppState, up: Updater? = updater()) {
                     T(r?.version ?: BuildConfig.VERSION_NAME, size = F.f800, weight = FontWeight.SemiBold, color = Raw.onDark, num = true, lineHeight = F.f800 * 1.15f, maxLines = 1)
                     T(if (r == null) (if (s.checkedAt > 0) "آخر فحص ${relTime(s.checkedAt)}" else "لم يُفحص بعد") else "على هاتفك الآن ${BuildConfig.VERSION_NAME}", size = F.f200, color = Raw.onDark3)
                 }
-                Sprout(when { r == null || s.phase in setOf(UpPhase.Ready, UpPhase.Installing) -> 1f; else -> s.pct / 100f }, Modifier.size(104.dp, 136.dp))
+                Sprout(when { r == null || s.phase in setOf(UpPhase.Ready, UpPhase.Installing) -> 1f; else -> (s.pct / 100f).coerceAtLeast(.27f) }, Modifier.size(104.dp, 136.dp))
             }
             if (r != null) {
                 if (s.phase in setOf(UpPhase.Loading, UpPhase.Waiting, UpPhase.Paused)) {

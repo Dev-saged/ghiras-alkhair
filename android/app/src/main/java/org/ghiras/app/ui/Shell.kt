@@ -165,7 +165,7 @@ private fun RowScope.DockItem(icon: String, label: String, on: Boolean, onClick:
     val lift by animateFloatAsState(if (on) 1f else 0f, tween(500, easing = EaseSpring), label = "pop")
     Column(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(16.dp)).clickable(onClick = onClick), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically)) {
         Box(Modifier.graphicsLayer { translationY = -2f * lift }) { Ic(icon, 23.dp, c) }
-        T(label, size = androidx.compose.ui.unit.TextUnit(11f, androidx.compose.ui.unit.TextUnitType.Sp), weight = FontWeight.Medium, color = c, maxLines = 1, lineHeight = androidx.compose.ui.unit.TextUnit(13.2f, androidx.compose.ui.unit.TextUnitType.Sp))
+        T(label, size = fixed(11f), weight = FontWeight.Medium, color = c, maxLines = 1, lineHeight = fixed(13.2f))
     }
 }
 
@@ -230,7 +230,7 @@ private fun MeSheet(app: AppState, u: User, caps: Caps) {
         if (caps.can("app.settings")) RowItem("الإعدادات", "settings", "الحساب والمزامنة والقوالب", onClick = { app.go("settings") })
         RowItem("تغيير كلمة المرور", "key", divider = caps.can("app.settings"), onClick = { pw = true })
         RowItem("المزامنة", "refresh", syncTitle(sync), divider = true, onClick = { app.me = false; app.sync = true })
-        RowItem("مجلد التطبيق", "project", "المستندات والنسخ وما ينتظر الإرسال", divider = true, onClick = { app.me = false; app.folder = true })
+        RowItem("مجلد التطبيق", "folder", "المستندات والنسخ وما ينتظر الإرسال", divider = true, onClick = { app.me = false; app.folder = true })
         RowItem("تحديث التطبيق", "download", up?.rel?.let { "الإصدار ${it.version} متوفر" } ?: "الإصدار ${org.ghiras.app.BuildConfig.VERSION_NAME}", divider = true, onClick = { app.me = false; app.update = true })
         RowItem("الوضع الليلي", if (app.dark) "sun" else "moon", divider = true, onClick = app::toggleDark, trailing = { Toggle(app.dark) })
         RowItem("تسجيل الخروج", "logout", divider = true, onClick = { app.me = false; app.cloud.logout(false) })
