@@ -6,7 +6,8 @@ import java.util.Locale
 // منقولة حرفياً من الويب؛ تتحقق منها متجهات contract/vectors.json
 object Text {
     private val DIAC = Regex("[ً-ٰٟـ]")
-    private val SPACE = Regex("(?U)\\s+")
+    // مسافات يونيكود صراحةً: علم U في جافا غير مدعوم في أندرويد ويُسقط الكائن كله
+    private val SPACE = Regex("[\\s\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff]+")
     val MONTHS = listOf("يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر")
 
     fun normalizeAr(s: String?): String {

@@ -75,10 +75,10 @@ fun PortraitRing(o: JSONObject, size: Dp, showPct: Boolean = true) {
         val th = remember(o.optString("thumb")) { thumbBitmap(o.optString("thumb")) }
         Box(Modifier.size(size * .8f).clip(CircleShape).background(Brush.linearGradient(listOf(Raw.leaf300, Raw.leaf500), Offset.Zero, Offset.Infinite)), Alignment.Center) {
             if (th != null) androidx.compose.foundation.Image(th, null, Modifier.matchParentSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
-            else T(o.optString("nameAr").trim().firstOrNull()?.toString() ?: "؟", size = (size.value * .34f).sp, weight = FontWeight.Bold, color = Raw.pine950)
+            else T(o.optString("nameAr").trim().firstOrNull()?.toString() ?: "؟", size = fixed(size.value * .34f, 1f), weight = FontWeight.Bold, color = Raw.pine950)
         }
         if (showPct) Box(Modifier.align(Alignment.BottomCenter).offset(y = 4.dp).clip(CircleShape).background(P.card).border(1.dp, P.line, CircleShape).padding(horizontal = 6.dp)) {
-            T("$pct%", size = 10.sp, weight = FontWeight.SemiBold, color = P.ink2, num = true)
+            T("$pct%", size = fixed(10f, 1.15f), weight = FontWeight.SemiBold, color = P.ink2, num = true)
         }
     }
 }
@@ -100,10 +100,7 @@ private fun OrphansList(app: AppState, caps: Caps) {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 120.dp), verticalArrangement = Arrangement.spacedBy(0.dp)) {
         item {
             Column(Modifier.rise(0), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                    T("${nf(all?.size ?: 0)} ملف · ${nf(incomplete)} غير مكتمل", size = F.f300, color = p.ink2)
-                    if (caps.can("orphans.write")) Btn("يتيم جديد", { app.sub = "new" }, icon = "plus", small = true)
-                }
+                SubHead("${nf(all?.size ?: 0)} ملف · ${nf(incomplete)} غير مكتمل") { if (caps.can("orphans.write")) Btn("يتيم جديد", { app.sub = "new" }, icon = "plus", small = true) }
                 Column(Modifier.fillMaxWidth().webSurface(webShape(22.dp, 6.dp)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     SearchBox(q, { q = it }, "الاسم، الرمز، رقم الهوية أو الهاتف")
                     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {

@@ -37,6 +37,7 @@ import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.contentDescription
@@ -72,10 +73,17 @@ fun T(
     ).let { if (brush != null) it.copy(brush = brush) else it },
 )
 
+// نص داخل إطار ثابت (الشريط السفلي، الحرف الرمزي): يكبر مع خط النظام حتى 1.25 فلا يُقصّ
+@Composable fun fixed(sp: Float, max: Float = 1.25f): TextUnit { val f = LocalDensity.current.fontScale; return (if (f > max) sp * max / f else sp).sp }
+
 // ── الأيقونات: نفس رموز الموقع بخط 1.8 ──
+private val APP_ICONS = mapOf(
+    "folder" to listOf(WebIconData.P("M3.5 18V6.6a1.6 1.6 0 0 1 1.6-1.6h4.1l2.3 2.6h7.4a1.6 1.6 0 0 1 1.6 1.6V18a1.6 1.6 0 0 1-1.6 1.6H5.1A1.6 1.6 0 0 1 3.5 18Z"), WebIconData.P("M10 16.6c0-3 1.9-4.8 4.8-4.8 0 3-1.9 4.8-4.8 4.8Z")),
+    "battery" to listOf(WebIconData.P("M5 8h11.5A1.5 1.5 0 0 1 18 9.500v5a1.500 1.500 0 0 1-1.500 1.500H5a1.500 1.500 0 0 1-1.500-1.500v-5A1.500 1.500 0 0 1 5 8Z"), WebIconData.P("M20.500 10.700v2.600"), WebIconData.P("M8 14c0-2.400 1.500-3.900 3.900-3.900 0 2.400-1.500 3.900-3.900 3.900Z")),
+)
 private val iconCache = HashMap<String, ImageVector>()
 fun webVector(name: String, stroke: Float = 1.8f): ImageVector = iconCache.getOrPut("$name|$stroke") {
-    val parts = WebIconData.map[name] ?: WebIconData.map.getValue("info")
+    val parts = WebIconData.map[name] ?: APP_ICONS[name] ?: WebIconData.map.getValue("info")
     ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f).apply {
         for (p in parts) addPath(
             PathParser().parsePathString(p.d).toNodes(),
@@ -104,8 +112,10 @@ fun Modifier.webShadow(shape: Shape, vararg layers: Sh) = drawBehind {
         val sp = l.spread.toPx()
         c.save(); c.translate(0f, l.dy.toPx())
         val r = outline.bounds.let { androidx.compose.ui.geometry.Rect(it.left - sp, it.top - sp, it.right + sp, it.bottom + sp) }
-        val cr = (outline as? Outline.Rounded)?.roundRect?.topLeftCornerRadius?.x ?: 0f
-        c.drawRoundRect(r.left, r.top, r.right, r.bottom, cr + sp, cr + sp, paint)
+        // لكل زاوية نصف قطرها (زوايا الهوية غير متساوية)
+        val rr = (outline as? Outline.Rounded)?.roundRect
+        fun k(q: androidx.compose.ui.geometry.CornerRadius) = androidx.compose.ui.geometry.CornerRadius((q.x + sp).coerceAtLeast(0f))
+        c.drawPath(Path().apply { if (rr == null) addRect(r) else addRoundRect(androidx.compose.ui.geometry.RoundRect(r, k(rr.topLeftCornerRadius), k(rr.topRightCornerRadius), k(rr.bottomRightCornerRadius), k(rr.bottomLeftCornerRadius))) }, paint)
         c.restore()
     }
 }
@@ -137,11 +147,11 @@ fun Modifier.pressable(onClick: (() -> Unit)?, scaleTo: Float = .965f, enabled: 
     val src = remember { MutableInteractionSource() }
     val pressed by src.collectIsPressedAsState()
     val focused by src.collectIsFocusedAsState()
-    val s by animateFloatAsState(if (pressed) scaleTo else 1f, tween(200, easing = EaseSilk), label = "press")
+    val s by animateFloatAsState(if (pressed) scaleTo else 1f, if (pressed) tween(110, easing = EaseSilk) else spring(.62f, Spring.StiffnessMedium), label = "press")
     val ring = P.ring
     return this.scale(s)
         .then(if (focused) Modifier.border(2.5.dp, ring, shape) else Modifier)
-        .clickable(src, null, enabled = enabled, onClick = onClick)
+        .clickable(src, null, enabled = enabled, role = androidx.compose.ui.semantics.Role.Button, onClick = onClick)
 }
 
 // ── الخلفية الحيّة: ثلاث بقع شعاعية كما في .ambient ──
@@ -169,7 +179,7 @@ fun DrawScope.veins(color: Color, mirror: Boolean = true) {
 }
 
 // ── الأزرار ──
-enum class BtnKind { Primary, Leaf, Ghost, Line }
+enum class BtnKind { Primary, Leaf, Ghost, Ghost2, Line }
 
 @Composable
 fun Btn(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, kind: BtnKind = BtnKind.Primary, icon: String? = null, trailing: String? = null, small: Boolean = false, enabled: Boolean = true, busy: Boolean = false) {
@@ -178,19 +188,23 @@ fun Btn(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, kind: 
         BtnKind.Primary -> Brush.linearGradient(listOf(p.primary, p.primary)) to p.onPrimary
         BtnKind.Leaf -> Brush.linearGradient(listOf(Raw.leaf300, Raw.leaf500), start = Offset.Zero, end = Offset.Infinite) to Raw.pine950
         BtnKind.Ghost -> Brush.linearGradient(listOf(p.ink.copy(.06f), p.ink.copy(.06f))) to p.ink
+        BtnKind.Ghost2 -> Brush.linearGradient(listOf(Color.White.copy(.12f), Color.White.copy(.12f))) to Raw.onDark
         BtnKind.Line -> Brush.linearGradient(listOf(p.card, p.card)) to p.ink
     }
     val sh = when (kind) { BtnKind.Primary -> arrayOf(Sh(p.primary.copy(.8f), 10.dp, 24.dp, (-12).dp)); BtnKind.Leaf -> arrayOf(Sh(Raw.leaf500.copy(.8f), 12.dp, 28.dp, (-12).dp)); else -> arrayOf() }
+    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current; var last by remember { mutableLongStateOf(0L) }
+    // لمستان خلال نصف ثانية = لمسة واحدة: لا يُسجَّل الصرف أو الحفظ مرتين
+    val tap = { val now = android.os.SystemClock.uptimeMillis(); if (now - last > 500) { last = now; if (kind == BtnKind.Primary || kind == BtnKind.Leaf) haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.ContextClick); onClick() } }
     CompositionLocalProvider(LocalContentTint provides fg) {
         Row(
-            modifier.alpha(if (enabled) 1f else .5f).pressable(if (enabled && !busy) onClick else null, shape = shape)
+            modifier.alpha(if (enabled) 1f else .5f).pressable(if (enabled && !busy) tap else null, shape = shape)
                 .webShadow(shape, *sh).clip(shape).background(bg)
                 .then(if (kind == BtnKind.Line) Modifier.border(1.dp, p.line, shape) else Modifier)
                 .heightIn(min = if (small) 44.dp else 48.dp).padding(horizontal = if (small) 14.dp else 20.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically,
         ) {
             if (busy) Spinner(fg, 18.dp) else icon?.let { Ic(it, 18.dp, fg) }
-            T(text, size = if (small) F.f200 else F.f300, weight = FontWeight.SemiBold, color = fg, maxLines = 1)
+            T(text, Modifier.weight(1f, fill = false), size = if (small) F.f200 else F.f300, weight = FontWeight.SemiBold, color = fg, maxLines = 2, align = TextAlign.Center, lineHeight = (if (small) F.f200 else F.f300) * 1.35f)
             trailing?.let { Ic(it, 18.dp, fg) }
         }
     }
@@ -209,7 +223,7 @@ fun Spinner(color: Color, size: Dp) {
 @Composable
 fun SquareBtn(icon: String, onClick: () -> Unit, desc: String, tint: Color = P.ink2, bg: Color = P.ink.copy(.05f)) {
     val shape = RoundedCornerShape(14.dp)
-    Box(Modifier.size(44.dp).pressable(onClick, .92f, shape = shape).clip(shape).background(bg).semanticsLabel(desc), Alignment.Center) { Ic(icon, 24.dp, tint) }
+    Box(Modifier.size(48.dp).pressable(onClick, .92f, shape = shape).padding(2.dp).clip(shape).background(bg).semanticsLabel(desc), Alignment.Center) { Ic(icon, 24.dp, tint) }
 }
 
 fun Modifier.semanticsLabel(s: String) = this.then(Modifier.semantics { contentDescription = s })
@@ -221,12 +235,12 @@ enum class Tone { Neutral, Ok, Warn, Bad, Info }
 fun toneColor(t: Tone) = when (t) { Tone.Ok -> P.ok; Tone.Warn -> P.warn; Tone.Bad -> P.danger; Tone.Info -> P.info; Tone.Neutral -> P.ink2 }
 
 @Composable
-fun Chip(text: String, icon: String? = null, tone: Tone = Tone.Neutral, bg: Color? = null, fg: Color? = null, iconTint: Color? = null, minH: Dp = 30.dp, num: Boolean = false, weight: FontWeight = FontWeight.Medium) {
+fun Chip(text: String, icon: String? = null, tone: Tone = Tone.Neutral, bg: Color? = null, fg: Color? = null, iconTint: Color? = null, minH: Dp = 30.dp, num: Boolean = false, weight: FontWeight = FontWeight.Medium, lines: Int = 1) {
     val c = fg ?: toneColor(tone)
     val b = bg ?: if (tone == Tone.Neutral) P.ink.copy(.06f) else c.copy(if (tone == Tone.Warn) .16f else .14f)
     Row(Modifier.heightIn(min = minH).clip(CircleShape).background(b).padding(start = if (icon != null) 10.dp else 12.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         icon?.let { Ic(it, 15.dp, iconTint ?: c) }
-        T(text, size = F.f100, weight = weight, color = c, maxLines = 1, num = num)
+        T(text, size = F.f100, weight = weight, color = c, maxLines = lines, num = num)
     }
 }
 
@@ -311,7 +325,7 @@ fun Avatar(name: String, role: String, size: Dp = 44.dp, modifier: Modifier = Mo
     }
     val r = when { size >= 64.dp -> 20.dp; size <= 38.dp -> 12.dp; else -> 14.dp }
     Box(modifier.size(size).clip(webShape(r, 5.dp)).background(Brush.linearGradient(listOf(a, b), Offset.Zero, Offset.Infinite)), Alignment.Center) {
-        T(name.trim().firstOrNull()?.toString() ?: "؟", size = (size.value * .4f).sp, weight = FontWeight.Bold, color = Raw.pine950)
+        T(name.trim().firstOrNull()?.toString() ?: "؟", size = fixed(size.value * .4f, 1f), weight = FontWeight.Bold, color = Raw.pine950)
     }
 }
 
@@ -347,8 +361,11 @@ fun Field(
             keyboardActions = KeyboardActions(onAny = { onIme() }),
         )
         val ty = with(LocalDensity.current) { (-11).dp.toPx() } * lift
-        T(label, Modifier.align(Alignment.TopStart).padding(start = 17.dp, top = 18.dp).graphicsLayer { translationY = ty; val s = 1f - .24f * lift; scaleX = s; scaleY = s; transformOrigin = TransformOrigin(1f, 0f) },
-            size = F.f300, color = if (up) p.brandInk else p.ink2)
+        T(label, Modifier.align(Alignment.TopStart).padding(start = 17.dp, top = 18.dp, end = 12.dp)
+            // سطر واحد دائماً: يأخذ العرض الذي يتيحه تصغيره حين يرتفع، فلا يركب فوق القيمة
+            .layout { m, c -> val pl = m.measure(c.copy(minWidth = 0, maxWidth = (c.maxWidth / (1f - .24f * lift)).toInt())); layout(minOf(pl.width, c.maxWidth), pl.height) { pl.placeRelative(0, 0) } }
+            .graphicsLayer { translationY = ty; val s = 1f - .24f * lift; scaleX = s; scaleY = s; transformOrigin = TransformOrigin(1f, 0f) },
+            size = F.f300, color = if (up) p.brandInk else p.ink2, maxLines = 1)
         if (password) Box(Modifier.align(Alignment.TopEnd).padding(top = 7.dp, end = 6.dp).size(44.dp).clip(RoundedCornerShape(12.dp)).pressable({ shown = !shown }, .92f), Alignment.Center) {
             Ic(if (shown) "eye-off" else "eye", 22.dp, p.ink2)
         }
@@ -405,28 +422,6 @@ fun ToastHost(t: Toaster, bottom: Dp) {
             Row(Modifier.widthIn(max = 440.dp).webShadow(shape, *shadow3()).clip(shape).background(Raw.pine900).padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Ic(when (kind) { "error" -> "alert"; "warn" -> "info"; else -> "check" }, 20.dp, when (kind) { "error" -> Raw.rose400; "warn" -> Raw.honey300; else -> Raw.leaf300 })
                 T(txt, size = F.f200, color = Raw.toastInk)
-            }
-        }
-    }
-}
-
-// ── الورقة السفلية (.sheet) مع ستارة ومقبض ──
-@Composable
-fun Sheet(open: Boolean, onDismiss: () -> Unit, title: String? = null, content: @Composable ColumnScope.() -> Unit) {
-    val p = P
-    AnimatedVisibility(open, enter = fadeIn(tween(400)), exit = fadeOut(tween(400))) {
-        Box(Modifier.fillMaxSize().background(Raw.scrim).clickable(remember { MutableInteractionSource() }, null, onClick = onDismiss))
-    }
-    Box(Modifier.fillMaxSize(), Alignment.BottomCenter) {
-        AnimatedVisibility(open, enter = slideInVertically(tween(500, easing = EaseExpo)) { it }, exit = slideOutVertically(tween(450, easing = EaseExpo)) { it }) {
-            val shape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp)
-            Column(
-                Modifier.widthIn(max = 600.dp).fillMaxWidth().webShadow(shape, Sh(p.shade, (-20).dp, 60.dp, (-20).dp)).clip(shape).background(p.card)
-                    .clickable(remember { MutableInteractionSource() }, null) {}.navigationBarsPadding().padding(horizontal = 16.dp).padding(bottom = 24.dp).verticalScroll(rememberScrollState()),
-            ) {
-                Box(Modifier.fillMaxWidth().height(30.dp), Alignment.Center) { Box(Modifier.size(44.dp, 5.dp).clip(CircleShape).background(p.ink.copy(.22f))) }
-                title?.let { T(it, Modifier.padding(top = 4.dp, bottom = 16.dp), size = F.f500, weight = FontWeight.Medium) }
-                content()
             }
         }
     }

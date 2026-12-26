@@ -8,6 +8,9 @@ import org.json.JSONObject
 
 // تخزين محلي عام: كل سجل JSON كما في الويب (الحقول الحساسة تبقى مشفّرة)، والأحدث بالساعة المنطقية يفوز
 class Store(ctx: Context) : SQLiteOpenHelper(ctx, "ghiras.db", null, 2) {
+    init { setWriteAheadLoggingEnabled(true) }
+    // دفعة سحب واحدة = معاملة واحدة: أسرع بكثير، ولا يبقى نصفها إن أُغلق التطبيق
+    fun <T> batch(fn: () -> T): T { val db = writableDatabase; db.beginTransaction(); try { val r = fn(); db.setTransactionSuccessful(); return r } finally { db.endTransaction() } }
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("CREATE TABLE records(store TEXT NOT NULL,id TEXT NOT NULL,oid TEXT,hlc TEXT,json TEXT NOT NULL,PRIMARY KEY(store,id))")
         db.execSQL("CREATE INDEX rec_oid ON records(store,oid)")
@@ -42,9 +45,11 @@ class Store(ctx: Context) : SQLiteOpenHelper(ctx, "ghiras.db", null, 2) {
     // حذف محلي مع شاهد في طابور الرفع
     fun tomb(store: String, id: String, oid: String, hlc: String) { writableDatabase.delete("records", "store=? AND id=?", arrayOf(store, id)); enqueue(store, id, oid, hlc, "del") }
     data class Out(val seq: Long, val store: String, val id: String, val oid: String, val hlc: String, val op: String = "put")
+    fun stores(): List<String> = readableDatabase.rawQuery("SELECT DISTINCT store FROM records", null).use { c -> buildList { while (c.moveToNext()) add(c.getString(0)) } }
     fun outbox(n: Int = 200): List<Out> = readableDatabase.rawQuery("SELECT seq,store,id,oid,hlc,op FROM outbox ORDER BY seq LIMIT $n", null).use { c -> buildList { while (c.moveToNext()) add(Out(c.getLong(0), c.getString(1), c.getString(2), c.getString(3) ?: "", c.getString(4) ?: "", c.getString(5) ?: "put")) } }
     fun ack(seqs: List<Long>) { if (seqs.isNotEmpty()) writableDatabase.execSQL("DELETE FROM outbox WHERE seq IN (${seqs.joinToString(",")})") }
-    fun pending(): Int = readableDatabase.rawQuery("SELECT (SELECT COUNT(*) FROM outbox)+(SELECT COUNT(*) FROM auditq)", null).use { it.moveToFirst(); it.getInt(0) }
+    // تعديلات المستخدم فقط؛ سجل النشاط يُرسل معها ولا يُعدّ (كان التعديل الواحد يظهر اثنين)
+    fun pending(): Int = readableDatabase.rawQuery("SELECT COUNT(*) FROM outbox", null).use { it.moveToFirst(); it.getInt(0) }
 
     fun audit(at: String, row: JSONObject) { writableDatabase.insert("auditq", null, ContentValues().apply { put("at", at); put("json", row.toString()) }) }
     fun auditOut(n: Int = 100): List<Pair<Long, JSONObject>> = readableDatabase.rawQuery("SELECT seq,json FROM auditq ORDER BY seq LIMIT $n", null).use { c -> buildList { while (c.moveToNext()) add(c.getLong(0) to JSONObject(c.getString(1))) } }

@@ -1,6 +1,9 @@
 package org.ghiras.app
 
+import android.content.Intent
+import android.os.Build
 import android.os.Bundle
+import android.view.WindowManager.LayoutParams.FLAG_SECURE
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.SystemBarStyle
@@ -21,8 +24,15 @@ class MainActivity : FragmentActivity() {
         super.onCreate(s)
         state = app.state
         bars(state.dark)
-        setContent { GhirasRoot(state.also { bars(it.dark) }) }
+        setContent { GhirasRoot(state.also { bars(it.dark); if (it.secure) window.addFlags(FLAG_SECURE) else window.clearFlags(FLAG_SECURE) }) }
+        // لا تظهر بيانات الأيتام في قائمة التطبيقات الأخيرة
+        if (Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(false)
+        if (s == null) route(intent)
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED && state.cloud.store.kv("askNote") == null && state.cloud.user.value != null) {
+            state.cloud.store.kv("askNote", "1"); requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 1) }
     }
+    override fun onNewIntent(i: Intent) { super.onNewIntent(i); route(i) }
+    private fun route(i: Intent?) { if (i?.getStringExtra("open") == "update") state.update = true }
     // قفل اختياري بعد مدة خروج يحددها المستخدم (معطّل افتراضياً كما في الموقع)
     private var stoppedAt = 0L
     override fun onStop() { super.onStop(); stoppedAt = System.currentTimeMillis() }

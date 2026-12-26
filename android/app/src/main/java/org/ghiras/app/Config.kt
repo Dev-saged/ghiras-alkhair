@@ -28,7 +28,8 @@ object Config {
 
     val FCM_APP_ID: String = BuildConfig.FCM_APP_ID
     val FCM_SENDER_ID: String = BuildConfig.FCM_SENDER_ID
-    const val UPDATE_URL = "https://raw.githubusercontent.com/Dev-saged/ghiras-alkhair/main/version.json"
+    // ملف واحد يُنشر مع الـAPK نفسه في الإصدار: النسخة والرابط والبصمة والحجم وما الجديد
+    const val UPDATE_FEED = "https://github.com/Dev-saged/ghiras-alkhair/releases/latest/download/update.json"
 
     const val LOCK_GRACE_MS = 5 * 60_000L
 }

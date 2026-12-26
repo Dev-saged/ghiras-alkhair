@@ -86,7 +86,7 @@ fun Gate(app: AppState) {
                 }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
-                Ic("shield", 18.dp, P.brandInk); T("بيانات الهويات والمحافظ مشفّرة على هذا الجهاز", size = F.f100, color = P.ink2); T("v${BuildConfig.VERSION_NAME.substringBefore('-')}", size = F.f100, color = P.ink2, num = true)
+                Ic("shield", 18.dp, P.brandInk); T("بيانات الهويات والمحافظ مشفّرة على هذا الجهاز", Modifier.weight(1f, fill = false), size = F.f100, color = P.ink2); T("v${BuildConfig.VERSION_NAME.substringBefore('-')}", size = F.f100, color = P.ink2, num = true, maxLines = 1)
             }
         }
     }

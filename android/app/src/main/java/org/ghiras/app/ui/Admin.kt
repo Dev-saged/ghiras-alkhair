@@ -166,8 +166,9 @@ fun BackupScreen(app: AppState, caps: Caps) {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 120.dp)) {
         item { Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(Modifier.fillMaxWidth().webSurface(webShape(22.dp, 6.dp)).padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                TypeIc("refresh"); Column(Modifier.weight(1f)) { T("النسخة السحابية", weight = FontWeight.SemiBold); T(if (sync.last > 0) "آخر مزامنة ${relTime(sync.last)} · ${nf(sync.pending)} تعديل في الانتظار" else "لم تتم مزامنة بعد", size = F.f100, color = p.ink2) }
-                Btn("مزامنة", { scope.launch { app.cloud.sync() } }, kind = BtnKind.Line, icon = "refresh", small = true) }
+                TypeIc("refresh"); Column(Modifier.weight(1f)) { T("النسخة السحابية", weight = FontWeight.SemiBold); T(syncLineText(sync), size = F.f100, color = p.ink2) }
+                Btn("مزامنة", { scope.launch { app.cloud.sync(true) } }, kind = BtnKind.Line, icon = "refresh", small = true, busy = sync.status == "syncing") }
+            if (app.cloud.user.value?.staff == true) { SecHeader("نسخة على الهاتف"); BackupActions(app) }
             SubHead("سلة المحذوفات (${nf(rows.size)}) · يمكن الاستعادة خلال 30 يوماً."); Spacer(Modifier.height(4.dp)) } }
         if (rows.isEmpty()) item { EmptyCard("trash", "السلة فارغة", "ما يُحذف من ملفات وسجلات يظهر هنا ويمكن استعادته.") }
         else items(rows, key = { it.optString("key").ifEmpty { it.optString("id") } }) { t -> val rec = t.optJSONObject("rec") ?: JSONObject()
@@ -189,11 +190,13 @@ fun SettingsScreen(app: AppState, caps: Caps) {
         SecHeader("الحساب والأمان")
         ListBox {
             RowItem("تغيير كلمة المرور", "key", onClick = { pw = true })
+            RowItem("منع تصوير الشاشة", "shield", "يخفي بيانات الأيتام من لقطات الشاشة والتسجيل", divider = true, onClick = { app.setSecure(!app.secure) }, trailing = { Toggle(app.secure) })
             RowItem("قفل التطبيق", "lock", if (lockMin == 0) "معطّل" else if (lockMin == 1) "بعد 30 ثانية من الخروج · بقفل الهاتف" else "بعد $lockMin دقائق من الخروج · بقفل الهاتف", divider = true)
         }
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) { listOf(0 to "معطّل", 1 to "30 ث", 5 to "5 د", 10 to "10 د", 30 to "30 د").forEach { (m, l) -> ChipBtn(l, lockMin == m) { lockMin = m; st.kv("lockMin", m.toString()) } } }
-        SecHeader("المزامنة")
-        ListBox { RowItem(when (sync.status) { "ok" -> "متصل بالسحابة"; "offline" -> "دون اتصال"; "error" -> "تعذّرت المزامنة"; else -> "محلي" }, "refresh", if (sync.last > 0) "آخر مزامنة ${relTime(sync.last)} · ${nf(sync.pending)} في الانتظار" else sync.msg, onClick = { scope.launch { app.cloud.sync() } }) }
+        SecHeader("المزامنة والملفات")
+        ListBox { RowItem(syncTitle(sync), "refresh", syncLineText(sync), onClick = { app.sync = true })
+            RowItem("مجلد التطبيق على الهاتف", "folder", "المستندات والصور والنسخ الاحتياطية", divider = true, onClick = { app.folder = true }) }
         if (caps.can("finance.write")) {
             SecHeader("المال")
             Column(Modifier.fillMaxWidth().webSurface(webShape(22.dp, 6.dp)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -211,7 +214,7 @@ fun SettingsScreen(app: AppState, caps: Caps) {
                 RowItem("نوع جديد", "plus", divider = types.isNotEmpty(), onClick = { type = JSONObject() }) }
         }
         SecHeader("عن التطبيق")
-        ListBox { RowItem("${org.ghiras.app.Config.NAME} · الإصدار ${org.ghiras.app.BuildConfig.VERSION_NAME}", "leaf", "تطبيق أصلي متوافق مع الموقع") }
+        ListBox { RowItem("تحديث التطبيق", "download", "الإصدار ${org.ghiras.app.BuildConfig.VERSION_NAME} · الفحص والتنزيل والتثبيت من هنا", onClick = { app.update = true }) }
     }
     if (pw) PasswordSheet(app) { pw = false }
     if (cur) { var c by remember { mutableStateOf("") }; var n by remember { mutableStateOf("") }; var s by remember { mutableStateOf("") }

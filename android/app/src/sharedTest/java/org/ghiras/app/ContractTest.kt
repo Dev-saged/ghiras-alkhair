@@ -7,11 +7,10 @@ import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.File
 
 // يفشل البناء إن انحرف الأندرويد عن صيغة البيانات المشتركة مع الويب
 class ContractTest {
-    private val v = JSONObject(listOf("../../contract/vectors.json", "../contract/vectors.json").map(::File).first { it.exists() }.readText())
+    private val v = JSONObject((javaClass.classLoader!!.getResourceAsStream("vectors.json") ?: error("vectors.json")).use { String(it.readBytes()) })
     private fun arr(k: String) = v.getJSONArray(k).let { a -> (0 until a.length()).map { a.getJSONObject(it) } }
     private fun unhex(h: String) = h.chunked(2).map { it.toInt(16).toByte() }.toByteArray()
 

@@ -33,7 +33,7 @@ jobs:
           SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
           SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
           SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
-        run: ./gradlew --no-daemon testDebugUnitTest --tests org.ghiras.app.ContractTest assembleRelease
+        run: ./gradlew --no-daemon testDebugUnitTest assembleRelease
       - uses: actions/upload-artifact@v4
         with: {name: ghiras-apk, path: android/app/build/outputs/apk/release/*.apk}
       # يُنشر الإصدار فقط بمفتاح التوقيع الدائم، كي تُحدَّث النسخ المثبّتة فوق بعضها
@@ -43,4 +43,10 @@ jobs:
         run: |
           V=$(python3 -c "import json;print(json.load(open('version.json'))['version'])")
           cp android/app/build/outputs/apk/release/*.apk ghiras-alkhair-$V.apk
-          gh release view "android-v$V" >/dev/null 2>&1 || gh release create "android-v$V" ghiras-alkhair-$V.apk --title "غراس الخير أندرويد $V" --notes "$(python3 -c "import json;print(json.load(open('version.json'))['notes'])")"
+          # ملف التحديث الذاتي يُنشر مع الـAPK نفسه: النسخة والبصمة والحجم وما الجديد
+          python3 - "$V" <<'PY'
+          import hashlib, json, sys
+          v = sys.argv[1]; b = open(f"ghiras-alkhair-{v}.apk", "rb").read(); m = json.load(open("version.json"))
+          json.dump({"version": v, "url": f"https://github.com/Dev-saged/ghiras-alkhair/releases/download/android-v{v}/ghiras-alkhair-{v}.apk", "sha256": hashlib.sha256(b).hexdigest(), "size": len(b), "notes": m.get("changes") or [m["notes"]], "date": m["date"]}, open("update.json", "w"), ensure_ascii=False)
+          PY
+          gh release view "android-v$V" >/dev/null 2>&1 || gh release create "android-v$V" ghiras-alkhair-$V.apk update.json --latest --title "غراس الخير أندرويد $V" --notes "$(python3 -c "import json;print(json.load(open('version.json'))['notes'])")"

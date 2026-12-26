@@ -52,7 +52,7 @@ await t('app emits aid event after sync',async()=>{
   await pg.goto(st.base+'/index.html');await pg.waitForFunction(()=>typeof Cloud==='object');await pg.evaluate(c=>Cloud.cfg.set(cloudCfg(c)),st.cfg);
   const oid=await pg.evaluate(async pw=>{await repo.setup({org:'غراس',displayName:'مدير',username:'admin',password:pw});await repo.login('admin',pw);await Cloud.bootstrap('boot-secret-123',pw);return (await repo.save('orphans',{nameAr:'طفل',code:'3001',dob:'2015-03-04',gender:'male',lossType:'father'},{reason:'t'})).id},'Str0ng-pass!X');
   const s3=await st.session({uid:'u-orph-0003',role:'orphan',oid});const d3=await fakeDevice('real');await W('/v1/push/sub',{session:s3,kind:'web',sub:d3.sub,types:['aid']});
-  await pg.evaluate(async id=>{await Cloud.sync();const ty=(await repo.list('aidTypes'))[0];await Finance.addAid({orphanId:id,typeId:ty.id,date:localDate(),qty:1});await Cloud.sync()},oid);
+  await pg.evaluate(async id=>{await Cloud.sync();const ty=(await repo.list('aidTypes')).find(t=>!t.cash);await Finance.addAid({orphanId:id,typeId:ty.id,date:localDate(),qty:1});await Cloud.sync()},oid);
   const m=await wait('real');if(!m.length)throw new Error('no push');return (await open(d3,m[0])).tag==='aid';
 });
 await br.close();st.close();rx.close();
