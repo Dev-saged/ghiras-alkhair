@@ -4,7 +4,7 @@
 
 <!-- repomap:auto:start (tools/repomap.py — لا تعدّل يدوياً) -->
 ## Code index (auto)
-> 121 ملفاً · 20737 سطراً. للتفاصيل: Grep باسم الرمز ثم Read بنطاق أسطر، لا تقرأ الملفات الكبيرة كاملة.
+> 121 ملفاً · 20746 سطراً. للتفاصيل: Grep باسم الرمز ثم Read بنطاق أسطر، لا تقرأ الملفات الكبيرة كاملة.
 > الأكبر: package-lock.json 9015 · vectors.json 927 · Cloud.kt 457 · Components.kt 433 · Orphans.kt 422 · Dashboard.kt 382 · Team.kt 379 · ghiras-worker.js 377
 
 ### ./
@@ -13,7 +13,7 @@
 - sw.js (12)
 - version.json (1)
 ### .github/workflows/
-- android.yml (53)
+- android.yml (62)
 - contract.yml (37)
 - deploy-backend.yml (41)
 - device.yml (49)
