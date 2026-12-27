@@ -58,7 +58,7 @@ class Repo(private val cloud: Cloud) {
         val spec = SENSITIVE[s].orEmpty()
         for ((k, v) in input) {
             if (k in META || k == "nameN" || k.endsWith("Enc") || k.endsWith("Idx") || k in spec || k in setOf("__proto__", "constructor", "prototype")) continue
-            rec.put(k, when (v) { null -> JSONObject.NULL; is String -> v.trim().take(20000); is Map<*, *> -> JSONObject(v); is List<*> -> JSONArray(v); else -> v })
+            rec.put(k, when (v) { null -> JSONObject.NULL; is String -> v.trim().take(if (s == "letterheads" && k == "logo") 280_000 else 20_000); is Map<*, *> -> JSONObject(v); is List<*> -> JSONArray(v); else -> v })
         }
         rec.put(key, rid)
         val keys = cloud.keys

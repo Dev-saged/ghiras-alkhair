@@ -352,6 +352,7 @@ private fun ProjectProfile(app: AppState, caps: Caps, id: String) {
 @Composable
 private fun ProjectForm(app: AppState, id: String?) {
     val toast = LocalToast.current; val scope = rememberCoroutineScope(); val ctx = LocalContext.current; val old = remember(id) { id?.let { app.cloud.store.get("projects", it) } }
+    var bens by remember(id) { mutableStateOf<JSONObject?>(null) }
     val v = remember(id) { mutableStateMapOf<String, String>().apply {
         for (k in listOf("name", "funder", "note")) put(k, old?.optString(k).orEmpty()); put("date", old?.optString("date")?.ifEmpty { null } ?: LocalDate.now().toString()); put("currency", old?.optString("currency")?.ifEmpty { null } ?: "USD")
         put("approved", old?.optDouble("approved")?.let(::plain).orEmpty()); put("exec", old?.optDouble("exec")?.let(::plain).orEmpty()); put("benCount", old?.optInt("benCount")?.takeIf { it > 0 }?.toString().orEmpty()) } }
@@ -365,12 +366,13 @@ private fun ProjectForm(app: AppState, id: String?) {
                 Field("قيمة الاعتماد *", v["approved"]!!, { v["approved"] = it.filter { c -> c.isDigit() || c == '.' }.take(12) }, Modifier.weight(1f), ltr = true, keyboard = KeyboardType.Decimal)
                 Field("مبلغ التنفيذ", v["exec"]!!, { v["exec"] = it.filter { c -> c.isDigit() || c == '.' }.take(12) }, Modifier.weight(1f), ltr = true, keyboard = KeyboardType.Decimal)
             }
+            BensSlot(app, bens ?: old?.optJSONObject("bens")) { bens = it; v["benCount"] = it.optInt("count").toString() }
             Field("عدد المستفيدين", v["benCount"]!!, { v["benCount"] = it.filter(Char::isDigit).take(7) }, ltr = true, keyboard = KeyboardType.Number)
             Field("ملاحظات", v["note"]!!, { v["note"] = it.take(400) })
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Btn("إلغاء", { app.sub = id?.let { "o:$it" } }, Modifier.weight(1f), kind = BtnKind.Line)
-            Btn("حفظ المشروع", { run(scope, app, toast, "حُفظ المشروع", { app.cloud.team.saveProject(v.toMap(), id) }) { app.sub = "o:" + it.getString("id") } }, Modifier.weight(1f), icon = "check")
+            Btn("حفظ المشروع", { run(scope, app, toast, "حُفظ المشروع", { app.cloud.team.saveProject(v.toMap(), id, bens) }) { app.sub = "o:" + it.getString("id") } }, Modifier.weight(1f), icon = "check")
         }
     }
 }

@@ -89,7 +89,7 @@ private val SORTS = listOf("code" to "الرمز", "name" to "الاسم", "new"
 @Composable
 private fun OrphansList(app: AppState, caps: Caps) {
     val p = P; val sync by app.cloud.state.collectAsState(); val logic = remember { OrphansLogic(app.cloud) }
-    var q by remember { mutableStateOf("") }; var stF by remember { mutableStateOf("") }; var sort by remember { mutableStateOf("code") }; var sortOpen by remember { mutableStateOf(false) }
+    var q by remember { mutableStateOf("") }; var stF by remember { mutableStateOf("") }; var sort by remember { mutableStateOf("code") }; var sortOpen by remember { mutableStateOf(false) }; var tools by remember { mutableStateOf(false) }; var imp by remember { mutableStateOf(false) }
     var all by remember { mutableStateOf<List<JSONObject>?>(null) }
     LaunchedEffect(sync.rev) { all = withContext(Dispatchers.Default) { app.cloud.store.list("orphans").filter { it.optInt("_del") != 1 } } }
     val rows = remember(all, q, stF, sort) {
@@ -100,7 +100,7 @@ private fun OrphansList(app: AppState, caps: Caps) {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 120.dp), verticalArrangement = Arrangement.spacedBy(0.dp)) {
         item {
             Column(Modifier.rise(0), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                SubHead("${nf(all?.size ?: 0)} ملف · ${nf(incomplete)} غير مكتمل") { if (caps.can("orphans.write")) Btn("يتيم جديد", { app.sub = "new" }, icon = "plus", small = true) }
+                SubHead("${nf(all?.size ?: 0)} ملف · ${nf(incomplete)} غير مكتمل") { SquareBtn("sheet", { tools = true }, "أدوات القائمة"); if (caps.can("orphans.write")) Btn("يتيم جديد", { app.sub = "new" }, icon = "plus", small = true) }
                 Column(Modifier.fillMaxWidth().webSurface(webShape(22.dp, 6.dp)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     SearchBox(q, { q = it }, "الاسم، الرمز، رقم الهوية أو الهاتف")
                     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -119,6 +119,8 @@ private fun OrphansList(app: AppState, caps: Caps) {
             else -> items(r, key = { it.optString("id") }) { o -> OrphanRow(o, r.first() === o, r.last() === o) { app.sub = "o:" + o.optString("id") } }
         }
     }
+    OrphanTools(app, tools, { tools = false }, rows.orEmpty(), caps) { tools = false; imp = true }
+    if (imp) ImportSheet(app, org.ghiras.app.data.Importer.Kind.Orphans) { imp = false }
     Sheet(sortOpen, { sortOpen = false }, "ترتيب القائمة") {
         ListBox { SORTS.forEachIndexed { i, (k, l) -> RowItem(l, if (sort == k) "check" else "swap", divider = i > 0, onClick = { sort = k; sortOpen = false }) } }
     }
@@ -226,11 +228,7 @@ private fun OrphanProfile(app: AppState, caps: Caps, id: String) {
             else fu.take(6).forEach { f -> FuRow(app, f, fu.first() === f, fu.take(6).last() === f, showName = false) }
         }
         if (addFu) FollowupSheet(app, id) { addFu = false }
-        ExportBar { val f = OrphanSchema.FIELDS.filter { !it.sens && !it.fin && o.optString(it.k).isNotEmpty() }
-            org.ghiras.app.core.Doc("بطاقة يتيم — ${o.optString("nameAr")}", "OR${o.optString("code")} · ${OrphanSchema.ageLabel(OrphanSchema.age(o.optString("dob")))}", "",
-                listOf("الحالة" to (OrphanSchema.OPTS["status"]?.firstOrNull { it.first == o.optString("status", "active") }?.second ?: "—"), "الاكتمال" to "${OrphanSchema.pct(o)}%", "المنطقة" to o.optString("region").ifEmpty { "—" }),
-                OrphanSchema.SECTIONS.mapNotNull { (k, t, _) -> f.filter { it.sec == k }.takeIf { it.isNotEmpty() }?.let { fs -> org.ghiras.app.core.Sec(t, listOf(org.ghiras.app.core.Col("البيان", .35f), org.ghiras.app.core.Col("القيمة", .65f)),
-                    fs.map { x -> listOf(x.l, OrphanSchema.OPTS[x.k]?.firstOrNull { it.first == o.optString(x.k) }?.second ?: o.optString(x.k)) }) } }, "orphan-OR${o.optString("code")}") }
+        ExportBar { orphanCard(app, o) }
         MediaSection(app, caps, o)
         KvCard("doc", "بيانات إضافية", listOf("مكان الولادة" to o.optString("birthPlace").ifEmpty { "—" }, "اسم الأم" to o.optString("motherName").ifEmpty { "—" }, "هوية الأم" to app.cloud.repo.open("orphans", "motherNid", o).ifEmpty { "—" },
             "رقم القائمة" to o.optString("listNo").ifEmpty { "—" }, "نبذة عن المعاناة" to o.optString("story").ifEmpty { "—" }, "الاحتياجات" to o.optString("needs").ifEmpty { "—" }), wide = setOf("نبذة عن المعاناة", "الاحتياجات"))
@@ -252,14 +250,15 @@ private fun AidSheet(open: Boolean, close: () -> Unit, app: AppState, oid: Strin
     val p = P; val toast = LocalToast.current; val scope = rememberCoroutineScope()
     val types = remember(open) { app.cloud.store.list("aidTypes").filter { it.optInt("active", 1) != 0 && it.optInt("_del") != 1 } }
     var type by remember(open) { mutableStateOf(types.firstOrNull()?.optString("id").orEmpty()) }
-    var qty by remember(open) { mutableStateOf("1") }; var note by remember(open) { mutableStateOf("") }
+    var qty by remember(open) { mutableStateOf("1") }; var note by remember(open) { mutableStateOf("") }; val money = remember(open) { AidMoney(app.cloud.finance.base) }; val cur = types.firstOrNull { it.optString("id") == type }
     Sheet(open, close, "تسليم مساعدة") {
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) { types.forEach { t -> ChipBtn(t.optString("name"), t.optString("id") == type) { type = t.optString("id") } } }
         Spacer(Modifier.height(12.dp)); Field("الكمية", qty, { qty = it.filter(Char::isDigit).take(5) }, keyboard = KeyboardType.Number, ltr = true)
+        if (cur != null && org.ghiras.app.data.Cloud.isCash(cur)) { Spacer(Modifier.height(12.dp)); AidMoneyFields(app, cur, money) }
         Spacer(Modifier.height(12.dp)); Field("ملاحظة", note, { note = it.take(300) })
         Spacer(Modifier.height(16.dp))
         Btn("حفظ التسليم", {
-            runCatching { app.cloud.addAid(oid, type, LocalDate.now().toString(), qty.toDoubleOrNull(), note) }
+            runCatching { app.cloud.addAid(oid, type, LocalDate.now().toString(), money.qty(cur!!, qty), note, money.value(cur), money.cur) }
                 .onSuccess { close(); toast.show("سُجّل التسليم"); scope.launch(Dispatchers.IO) { runCatching { app.cloud.sync() } } }.onFailure { toast.show(it.message ?: "تعذّر الحفظ", "error") }
         }, Modifier.fillMaxWidth(), icon = "check", enabled = type.isNotEmpty())
     }
@@ -370,10 +369,9 @@ private fun GroupCard(title: String, icon: String, miss: Int, open: Boolean, tog
 
 @Composable
 fun Toggle(on: Boolean) {
-    val p = P; val x by androidx.compose.animation.core.animateDpAsState(if (on) 20.dp else 0.dp, tween(300, easing = EaseSpring), label = "t")
-    Box(Modifier.size(48.dp, 28.dp).clip(CircleShape).background(if (on) p.brand else p.ink.copy(.15f)).padding(3.dp)) {
-        Box(Modifier.offset(x = -x).align(Alignment.CenterStart).size(22.dp).clip(CircleShape).background(Color.White))
-    }
+    // المحاذاة تتبع اتجاه الواجهة؛ الإزاحة اليدوية كانت تُخرج المقبض من الإطار بالعربية
+    val p = P; val k by androidx.compose.animation.core.animateFloatAsState(if (on) 1f else -1f, tween(220, easing = EaseExpo), label = "toggle")
+    Box(Modifier.size(48.dp, 28.dp).clip(RoundedCornerShape(14.dp)).background(if (on) p.brand else p.ink.copy(.16f)).padding(3.dp), androidx.compose.ui.BiasAlignment(k, 0f)) { Box(Modifier.size(22.dp).clip(RoundedCornerShape(11.dp)).background(Color.White)) }
 }
 
 @Composable

@@ -420,20 +420,26 @@ class Cloud(private val ctx: Context, private val ep: Endpoints = Endpoints(), p
     val analytics by lazy { Analytics(this) }
     val accounts by lazy { Accounts(this) }
     val media by lazy { Media(this) }
+    val importer by lazy { Importer(this) }
+    val letterheads by lazy { Letterheads(this) }
     val admin by lazy { Admin(this) }
     val portal by lazy { Portal(this) }
     internal val endpoint get() = ep
 
     // ── الكتابة المحلية (مثل Finance.addAid في الويب) ──
-    fun addAid(orphanId: String, typeId: String, date: String, qty: Double?, note: String): JSONObject {
+    companion object { fun isCash(t: JSONObject) = t.optInt("cash") == 1 || t.optBoolean("cash") }
+    fun addAid(orphanId: String, typeId: String, date: String, qty: Double?, note: String, value: Double? = null, currency: String = "", donorId: String = "", source: String = ""): JSONObject {
         val u = user.value ?: throw IllegalStateException(); require(u.writer) { "لا تملك صلاحية تسجيل المساعدات" }
         val t = store.get("aidTypes", typeId) ?: throw IllegalArgumentException("نوع المساعدة غير موجود")
         require(date <= LocalDate.now().toString()) { "التاريخ في المستقبل" }
         if (qty != null) require(qty > 0 && qty <= 1e5) { "الكمية غير منطقية" }
+        val cash = isCash(t); require(!cash || value != null) { "المساعدة النقدية تتطلب قيمة" }; if (value != null) require(value in 0.0..1e7) { "القيمة غير منطقية" }
+        val cur = if (value == null) "" else currency.ifEmpty { finance.base }; require(cur.isEmpty() || finance.currencies().any { it.first == cur }) { "عملة غير معروفة" }
         val hlc = clock.now(); val id = Crypto.uuid(); val now = System.currentTimeMillis()
         val rec = JSONObject().put("orphanId", orphanId).put("typeId", typeId).put("typeKey", t.optString("key")).put("typeName", t.optString("name")).put("date", date)
-            .put("qty", qty ?: if (t.optBoolean("cash")) JSONObject.NULL else 1).put("unit", t.optString("unit")).put("value", JSONObject.NULL).put("currency", "").put("source", "").put("donorId", "").put("note", note.take(300)).put("batchId", "")
+            .put("qty", qty ?: if (cash) JSONObject.NULL else 1).put("unit", t.optString("unit")).put("value", value ?: JSONObject.NULL).put("currency", cur).put("source", source.trim().take(80)).put("donorId", donorId.take(80)).put("note", note.take(300)).put("batchId", "")
             .put("id", id).put("_hlc", hlc).put("_at", now).put("_by", u.id).put("_v", 1).put("_created", hlc).put("_createdBy", u.id)
+        if (value != null) finance.convert(JSONObject().put("amount", value).put("currency", cur).put("date", date))?.takeIf { it.rated }?.let { rec.put("rate", it.rate).put("rateDate", it.rateDate).put("valueBase", it.value).put("base", finance.base) }
         store.put("aid", rec, force = true); store.enqueue("aid", id, orphanId, hlc)
         store.audit(hlc, JSONObject().put("at", hlc).put("ts", now).put("userId", u.id).put("userName", u.name).put("action", "create").put("entity", "aid").put("entityId", id).put("title", t.optString("name"))
             .put("changes", JSONArray().put(JSONObject().put("f", "typeName").put("o", JSONObject.NULL).put("n", t.optString("name"))).put(JSONObject().put("f", "date").put("o", JSONObject.NULL).put("n", date))).put("reason", "").put("dev", "android"))

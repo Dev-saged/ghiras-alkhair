@@ -63,7 +63,7 @@ android {
     lint { disable += "NullSafeMutableLiveData" }
     buildFeatures { compose = true; buildConfig = true }
     // اختبارات المنطق والعقد والمزامنة تعمل على الحاسوب وعلى أندرويد نفسه (تختلف محركاتهما: التعابير النمطية، SQLite، التشفير)
-    sourceSets { for (t in listOf("test", "androidTest")) getByName(t) { java.srcDir("src/sharedTest/java"); resources.srcDir(vectors) } }
+    sourceSets { for (t in listOf("test", "androidTest")) getByName(t) { java.srcDir("src/sharedTest/java"); resources.srcDir(vectors); resources.srcDir("src/sharedTest/resources") } }
     testOptions { unitTests.isReturnDefaultValues = true; unitTests.isIncludeAndroidResources = true; unitTests.all { it.environment("SHOTS_DIR", System.getenv("SHOTS_DIR") ?: ""); System.getenv("ROBOLECTRIC_DEPS")?.let { d -> it.systemProperty("robolectric.offline", "true"); it.systemProperty("robolectric.dependency.dir", d) } } }
 }
 

@@ -31,10 +31,10 @@ private val REPORTS = listOf(Triple("stats", "الإحصاءات", "reports"), T
 private val SAMPLES = listOf("من لم يستلم هذا الشهر في خانيونس", "المتأخرون أكثر من شهرين", "أعلى 10 أيتام كفالة آخر 6 أشهر", "أعلى 5 متبرعين آخر 12 شهراً", "يتيمات الأبوين أقل من 10 سنوات", "بدون صورة", "تعارض في البيانات")
 
 @Composable
-fun ExportBar(doc: () -> Doc) {
+fun ExportBar(seal: Boolean = false, doc: () -> Doc) {
     val ctx = LocalContext.current; val toast = LocalToast.current; val scope = rememberCoroutineScope()
     fun go(pdf: Boolean, share: Boolean) = scope.launch {
-        runCatching { withContext(Dispatchers.IO) { val d = doc(); if (pdf) Docs.pdf(ctx, d) else Docs.xlsx(ctx, d) } }.onSuccess { f ->
+        runCatching { withContext(Dispatchers.IO) { val d = doc().copy(seal = seal); if (pdf) Docs.pdf(ctx, d) else Docs.xlsx(ctx, d) } }.onSuccess { f ->
             val mime = if (pdf) "application/pdf" else "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
             if (share) Files.share(ctx, f, mime) else Files.save(ctx, f, mime)
         }.onFailure { toast.show(it.message ?: "تعذّر إنشاء الملف", "error") }

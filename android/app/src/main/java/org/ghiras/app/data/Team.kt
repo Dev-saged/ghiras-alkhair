@@ -58,7 +58,7 @@ class Team(private val cloud: Cloud) {
 
     // ── المشاريع ──
     fun projects() = live("projects").sortedByDescending { it.optString("date") }
-    fun saveProject(v: Map<String, String>, id: String?): JSONObject {
+    fun saveProject(v: Map<String, String>, id: String?, bens: JSONObject? = null): JSONObject {
         val name = v["name"].orEmpty().trim(); require(name.isNotEmpty()) { "أدخل اسم المشروع" }
         val funder = v["funder"].orEmpty().trim(); require(funder.isNotEmpty()) { "أدخل الجهة الممولة" }
         val date = v["date"].orEmpty(); require(Regex("^\\d{4}-\\d{2}-\\d{2}$").matches(date)) { "حدّد تاريخ التنفيذ" }
@@ -66,6 +66,6 @@ class Team(private val cloud: Cloud) {
         val ex = v["exec"]?.toDoubleOrNull() ?: 0.0; require(ex >= 0) { "مبلغ التنفيذ غير صالح" }
         val old = id?.let { st.get("projects", it) }
         return cloud.repo.save("projects", mapOf("name" to name.take(100), "funder" to funder.take(80), "date" to date, "currency" to v["currency"].orEmpty().ifEmpty { "USD" }, "approved" to ap, "exec" to ex,
-            "benCount" to (v["benCount"]?.toIntOrNull()?.coerceIn(0, 9_999_999) ?: old?.optJSONObject("bens")?.optInt("count") ?: 0), "note" to v["note"].orEmpty().take(400)), id)
+            "benCount" to (v["benCount"]?.toIntOrNull()?.coerceIn(0, 9_999_999) ?: (bens ?: old?.optJSONObject("bens"))?.optInt("count") ?: 0), "note" to v["note"].orEmpty().take(400)) + (if (bens != null) mapOf("bens" to bens) else emptyMap()), id)
     }
 }
