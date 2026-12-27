@@ -37,7 +37,7 @@ class NewScreensTest {
         val v = rule.activity.window.decorView.rootView; val b = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888); rule.runOnUiThread { v.draw(android.graphics.Canvas(b)) }
         File(dir).mkdirs(); File(dir, "$name.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
-    private fun rel(ph: UpPhase, got: Long, msg: String = "") = UpState(ph, Release("3.1.0", "https://x/a.apk", "", 3_400_000, notes, ""), got, 3_400_000, msg)
+    private fun rel(ph: UpPhase, got: Long, msg: String = "") = UpState(ph, Release("3.3.0", "https://x/a.apk", "", 3_400_000, notes, ""), got, 3_400_000, msg)
     private val ok = SyncState("ok", 0, System.currentTimeMillis() - 120_000)
 
     @Test fun barLoading() = shot("s_bar_load", "لمحة", up = rel(UpPhase.Loading, 1_900_000))
