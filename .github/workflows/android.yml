@@ -27,6 +27,15 @@ jobs:
         continue-on-error: true
         env: {FIREBASE_SA: '${{ secrets.FIREBASE_SA }}'}
         run: '[ -z "$FIREBASE_SA" ] || node backend/tools/fcm-config.mjs'
+      # ملفات Robolectric تُنزَّل مرة بإعادة محاولة وتُحفظ في الذاكرة المؤقتة، والاختبارات تعمل بلا شبكة
+      - uses: actions/cache@v4
+        with: {path: ~/robolectric-deps, key: robolectric-4.14.1-14-15}
+      - name: robolectric jars
+        run: |
+          mkdir -p ~/robolectric-deps; cd ~/robolectric-deps
+          for v in 14-robolectric-10818077-i7 15-robolectric-12650502-i7; do f=android-all-instrumented-$v.jar
+            [ -s "$f" ] || curl -fsSL --retry 6 --retry-all-errors --retry-delay 5 -o "$f" "https://repo1.maven.org/maven2/org/robolectric/android-all-instrumented/$v/$f"; done
+          ls -la; echo "ROBOLECTRIC_DEPS=$HOME/robolectric-deps" >> $GITHUB_ENV
       - name: contract tests + release APK
         working-directory: android
         env:
