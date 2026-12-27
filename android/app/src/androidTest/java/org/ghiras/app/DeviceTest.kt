@@ -42,8 +42,11 @@ class DeviceTest {
     // يُشغَّل وحده من ci/device.sh: ينزّل نسخة أعلى موقّعة بالمفتاح نفسه من خادم محلي ثم يثبّتها
     @Test fun selfUpdate() {
         val url = args.getString("updateUrl"); assumeTrue(url != null); assertTrue(ctx.packageManager.canRequestPackageInstalls())
-        val up = (ctx.applicationContext as App).updater; up.init(); val b = Http.call(url!!, "GET").body
-        val r = Release("99.0.0", url, org.ghiras.app.core.Crypto.hex(MessageDigest.getInstance("SHA-256").digest(b)), b.size.toLong(), listOf("اختبار"), "")
+        val up = (ctx.applicationContext as App).updater; up.init()
+        // البصمة تُحسب أثناء القراءة: ذاكرة المحاكي القديم لا تتسع للملف كاملاً
+        val md = MessageDigest.getInstance("SHA-256"); var size = 0L; val buf = ByteArray(64 * 1024)
+        java.net.URL(url!!).openStream().use { inp -> while (true) { val n = inp.read(buf); if (n < 0) break; md.update(buf, 0, n); size += n } }
+        val r = Release("99.0.0", url, org.ghiras.app.core.Crypto.hex(md.digest()), size, listOf("اختبار"), "")
         ActivityScenario.launch(MainActivity::class.java); up.state.value = UpState(UpPhase.Found, r, 0, r.size); up.download(true)
         val end = System.currentTimeMillis() + 60_000; while (up.state.value.phase != UpPhase.Ready && System.currentTimeMillis() < end) Thread.sleep(200)
         assertEquals(up.state.value.msg, UpPhase.Ready, up.state.value.phase); up.install(); Thread.sleep(40_000)

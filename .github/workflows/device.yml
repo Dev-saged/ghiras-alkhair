@@ -34,7 +34,7 @@ jobs:
         run: |
           mkdir -p next && APP_VERSION=99.0.0 ./gradlew --no-daemon assembleDebug && cp app/build/outputs/apk/debug/app-debug.apk next/next.apk
           ./gradlew --no-daemon assembleDebug assembleDebugAndroidTest assembleRelease
-          [ -z "${SIGNING_STORE_FILE:-}" ] || gh release download android-v3.1.0 -p '*.apk' -O old.apk || true
+          [ -z "${SIGNING_STORE_FILE:-}" ] || gh release download android-v3.2.0 -p '*.apk' -O old.apk || true
       - uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: ${{ matrix.api }}

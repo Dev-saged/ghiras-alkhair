@@ -12,7 +12,8 @@ import androidx.fragment.app.FragmentActivity
 import org.ghiras.app.ui.AppState
 import org.ghiras.app.ui.DarkPalette
 import org.ghiras.app.ui.GhirasRoot
-import org.ghiras.app.ui.LightPalette
+import org.ghiras.app.ui.navBand
+import org.ghiras.app.ui.statusBand
 import androidx.compose.ui.graphics.toArgb
 
 class MainActivity : FragmentActivity() {
@@ -39,7 +40,7 @@ class MainActivity : FragmentActivity() {
     override fun onStart() { super.onStart(); val m = state.cloud.store.kv("lockMin")?.toIntOrNull() ?: 0
         if (m > 0 && stoppedAt > 0 && state.cloud.user.value != null && System.currentTimeMillis() - stoppedAt >= (if (m == 1) 30_000L else m * 60_000L)) state.locked = true }
     private fun bars(dark: Boolean) {
-        val c = (if (dark) DarkPalette else LightPalette).bg.toArgb()
-        enableEdgeToEdge(if (dark) SystemBarStyle.dark(0) else SystemBarStyle.light(0, c), if (dark) SystemBarStyle.dark(c) else SystemBarStyle.light(c, c))
+        val nav = navBand(dark).toArgb()
+        enableEdgeToEdge(SystemBarStyle.dark(statusBand(dark).toArgb()), if (dark) SystemBarStyle.dark(nav) else SystemBarStyle.light(nav, nav))
     }
 }
