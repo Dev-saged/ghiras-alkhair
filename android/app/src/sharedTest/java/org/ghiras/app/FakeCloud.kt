@@ -22,13 +22,16 @@ class FakeCloud {
     private val ss = ServerSocket(0, 50, InetAddress.getByName("127.0.0.1")); private val live = CopyOnWriteArrayList<Socket>()
     val base = "http://127.0.0.1:${ss.localPort}"
     val endpoints get() = Endpoints("$base/w", "$base/fs/v1", "$base/id", "$base/st", "demo", "k", "org")
-    init { thread(isDaemon = true) { while (!ss.isClosed) { val s = runCatching { ss.accept() }.getOrNull() ?: break; live += s; thread(isDaemon = true) { runCatching { serve(s) }; s.close(); live -= s } } } }
+    init { thread(isDaemon = true) { while (!ss.isClosed) { val s = runCatching { ss.accept() }.getOrNull() ?: break; if (dead) { s.close(); continue }; live += s; thread(isDaemon = true) { runCatching { serve(s) }; s.close(); live -= s } } } }
     fun stop() { ss.close(); live.forEach { it.close() } }
+    // انقطاع حقيقي يبقي المنفذ محجوزاً: لا يرد على أي اتصال، ولا يأخذ المنفذَ خادمٌ آخر
+    @Volatile var dead = false; private set
+    fun cut() { dead = true; live.forEach { it.close() } }
     private fun serve(s: Socket) {
         val i = BufferedInputStream(s.getInputStream()); val o = s.getOutputStream()
         fun line(): String? { val b = StringBuilder(); while (true) { val c = i.read(); if (c < 0) return null; if (c == 10) return b.toString().trimEnd('\r'); b.append(c.toChar()) } }
         while (true) {
-            val req = line() ?: return; if (req.isEmpty()) continue; val h = HashMap<String, String>()
+            val req = line() ?: return; if (dead) return; if (req.isEmpty()) continue; val h = HashMap<String, String>()
             while (true) { val l = line() ?: return; if (l.isEmpty()) break; h[l.substringBefore(':').lowercase()] = l.substringAfter(':').trim() }
             val body = ByteArray(h["content-length"]?.toInt() ?: 0); var n = 0; while (n < body.size) { val r = i.read(body, n, body.size - n); if (r < 0) return; n += r }
             val (code, out) = if (down) 503 to "{}".toByteArray() else handle(req.split(' ')[1].substringBefore('?'), h, body)
