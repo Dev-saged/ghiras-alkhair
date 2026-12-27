@@ -4,12 +4,12 @@
 
 <!-- repomap:auto:start (tools/repomap.py — لا تعدّل يدوياً) -->
 ## Code index (auto)
-> 115 ملفاً · 19913 سطراً. للتفاصيل: Grep باسم الرمز ثم Read بنطاق أسطر، لا تقرأ الملفات الكبيرة كاملة.
-> الأكبر: package-lock.json 9015 · vectors.json 927 · Cloud.kt 451 · Components.kt 433 · Orphans.kt 424 · Dashboard.kt 382 · Team.kt 377 · ghiras-worker.js 377
+> 120 ملفاً · 20630 سطراً. للتفاصيل: Grep باسم الرمز ثم Read بنطاق أسطر، لا تقرأ الملفات الكبيرة كاملة.
+> الأكبر: package-lock.json 9015 · vectors.json 927 · Cloud.kt 457 · Components.kt 433 · Orphans.kt 422 · Dashboard.kt 382 · Team.kt 379 · ghiras-worker.js 377
 
 ### ./
 - CLAUDE.md (63)
-- README.md (127)
+- README.md (173)
 - sw.js (12)
 - version.json (1)
 ### .github/workflows/
@@ -32,26 +32,29 @@
 ### android/app/src/main/
 - AndroidManifest.xml (31)
 ### android/app/src/main/java/org/ghiras/app/
-- App.kt (59): App
+- App.kt (60): App
 - Config.kt (36): Config
 - Files.kt (78): Incoming, Files
 - Lock.kt (14): LockPolicy
 - MainActivity.kt (46): MainActivity
 ### android/app/src/main/java/org/ghiras/app/core/
 - Crypto.kt (73): Crypto
-- Docs.kt (132): Col, Sec, Doc, Docs
+- Docs.kt (150): Col, Sec, Doc, Docs
 - Hlc.kt (16): Hlc
+- Table.kt (80): Sheet0, Table
 - Text.kt (77): Text
 ### android/app/src/main/java/org/ghiras/app/data/
 - Accounts.kt (76): Accounts
 - Admin.kt (123): Admin
 - Analytics.kt (211): Analytics, QueryParser
-- Cloud.kt (451): User, Endpoints, SyncState, Cloud
+- Cloud.kt (457): User, Endpoints, SyncState, Cloud
 - Finance.kt (93): Finance
 - Folder.kt (34): Folder
 - Http.kt (57): CloudError, Msg, Http
+- Importer.kt (176): Importer
 - Ledger.kt (52): Ledger
-- Media.kt (51): Media
+- Letterheads.kt (48): Letterheads
+- Media.kt (59): Media
 - Orphans.kt (137): OrphanSchema, OrphansLogic
 - Portal.kt (80): Portal
 - RegPortal.kt (82): RegPortal
@@ -65,23 +68,24 @@
 ### android/app/src/main/java/org/ghiras/app/push/
 - Messaging.kt (37): Messaging
 ### android/app/src/main/java/org/ghiras/app/ui/
-- Admin.kt (269): AccountsScreen, RequestsScreen, RegistrationScreen, BackupScreen, SettingsScreen, PasswordSheet, ForcePassword +1
+- Admin.kt (270): AccountsScreen, RequestsScreen, RegistrationScreen, BackupScreen, SettingsScreen, PasswordSheet, ForcePassword +1
 - Components.kt (433): T, fixed, webVector, Ic, Sh, Modifier.webShadow, shadow1 +29
 - Dashboard.kt (382): Board, Fin, loadBoard, ltr, money, Dashboard, Act +4
-- Finance.kt (297): spLabel, methodLabel, SponsorshipsScreen, MonthSwitch, batchReceive, plain, Modifier.verticalScrollable
+- Finance.kt (298): spLabel, methodLabel, SponsorshipsScreen, MonthSwitch, batchReceive, plain, Modifier.verticalScrollable
 - Gate.kt (94): Modifier.gateBg, Gate
-- Ledger.kt (301): ListRow, DonorsScreen, ExpensesScreen, AidScreen
+- Ledger.kt (305): ListRow, DonorsScreen, ExpensesScreen, AidScreen
 - MediaUi.kt (92): thumbBitmap, decodeUri, MediaSection
 - Model.kt (120): Route, Caps, monthKey, monthName, greeting, longDate, nf +6
-- Orphans.kt (424): OrphansScreen, PortraitRing, SearchBox, ChipBtn, SecCardO, KvCard, Toggle +2
+- Orphans.kt (422): OrphansScreen, PortraitRing, SearchBox, ChipBtn, SecCardO, KvCard, Toggle +2
 - Portal.kt (96): OrphanPortal
 - RegFlow.kt (91): RegFlow
 - Reports.kt (203): ExportBar, ReportsScreen
 - Sheets.kt (84): SheetItem, SheetHost, Sheet, SheetLayer
 - Shell.kt (248): AppState, GhirasRoot
 - SyncUi.kt (142): syncTitle, syncLineText, syncColor, SyncPill, SyncSheet, PullSync, FolderSheet +1
-- Team.kt (377): openUrl, SubHead, FuRow, FollowupsScreen, OrphanPicker, FollowupSheet, StaffScreen +2
+- Team.kt (379): openUrl, SubHead, FuRow, FollowupsScreen, OrphanPicker, FollowupSheet, StaffScreen +2
 - Theme.kt (74): Palette, Raw, Fs, webShape, S, GhirasTheme
+- Tools.kt (230): ImportSheet, orphanCard, OrphanTools, AidMoney, AidMoneyFields, InvoiceSlot, BensSlot +1
 - UpdateUi.kt (175): Sprout, rememberInstall, UpdateBar, UpdateSheet, NotesList, WhatsNew
 - WebIconData.kt (92): WebIconData
 ### android/app/src/main/res/drawable/
@@ -105,6 +109,7 @@
 - ContractTest.kt (52): ContractTest
 - FakeCloud.kt (58): MemSecrets, FakeCloud
 - FinanceTest.kt (64): FinanceTest
+- ImportTest.kt (70): ImportTest
 - LedgerTest.kt (49): LedgerTest
 - OrphansTest.kt (50): OrphansTest
 - RepoTest.kt (61): RepoTest
@@ -113,7 +118,7 @@
 - TestEnv.kt (9): TestEnv
 ### android/app/src/test/java/org/ghiras/app/
 - InteropTest.kt (52): InteropTest
-- NewScreensTest.kt (69): NewScreensTest
+- NewScreensTest.kt (91): NewScreensTest
 - ScreenshotTest.kt (109): ScreenshotTest, ScreenshotTallTest
 - ShellTest.kt (58): LockPolicyTest, IncomingTest, MainActivityTest
 ### android/ci/
@@ -144,8 +149,8 @@
 ### docs/
 - deploy.md (25)
 - firestore-audit-rules.md (9)
-- native-parity.md (76)
-- repo-map.md (84)
+- native-parity.md (75)
+- repo-map.md (91)
 ### tools/
 - repomap.py (151): files, symbols, build, main
 <!-- repomap:auto:end -->
