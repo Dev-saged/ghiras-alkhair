@@ -46,7 +46,7 @@ class SyncTest {
         go(); assertEquals("ok", c.state.value.status); assertEquals(0, c.state.value.photosLeft); assertArrayEquals(byteArrayOf(1, 2, 3), c.mediaFile("m1:portrait").readBytes())
     }
     @Test fun serverDownKeepsEverythingAndResumes() { donor("ينتظر"); srv.down = true; go(); assertTrue(c.state.value.unfinished); assertEquals(1, c.store.pending()); assertEquals(0, c.state.value.blocked); srv.down = false; go(); assertEquals(0, c.store.pending()); assertEquals("ok", c.state.value.status) }
-    @Test fun offlineIsNotAnError() { donor("دون اتصال"); srv.stop(); go(); assertEquals("offline", c.state.value.status); assertEquals(1, c.store.pending()) }
+    @Test fun offlineIsNotAnError() { donor("دون اتصال"); srv.cut(); go(); assertEquals("offline", c.state.value.status); assertEquals(1, c.store.pending()) }
 
     @Test fun pendingFolderFillsOfflineAndEmptiesAfterSync() {
         val v = Vault(ctx, c); donor("محفوظ على الهاتف"); v.mirror(); val dir = Folder.dir(ctx, Folder.Kind.Pending); val f = dir.listFiles()!!.single { it.name.endsWith(".ghiras") }
