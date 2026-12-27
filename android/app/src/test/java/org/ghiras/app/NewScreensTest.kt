@@ -6,6 +6,8 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.test.core.app.ApplicationProvider
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.unit.dp
 import org.ghiras.app.data.*
 import org.ghiras.app.ui.*
 import org.junit.Assume.assumeTrue
@@ -65,4 +67,24 @@ class NewScreensTest {
     @Test @Config(qualifiers = "w320dp-h900dp-xhdpi") fun tinyReports() = shot("s_320_reports", "الاستلام") { it.route = "reports" }
     @Test @Config(qualifiers = "w320dp-h900dp-xhdpi") fun tinyBackup() = shot("s_320_backup", "نسخة على الهاتف") { it.route = "backup" }
     @Test fun bigFontSponsor() { RuntimeEnvironment.setFontScale(1.6f); shot("s_f160_sponsor", "تسجيل جماعي") { it.route = "sponsorships" } }
+    // ── 3.2 ──
+    private fun pic(name: String, wait: String, set: (AppState) -> Unit = {}, ui: @androidx.compose.runtime.Composable (AppState) -> Unit) {
+        val dir = System.getenv("SHOTS_DIR").orEmpty(); assumeTrue(dir.isNotEmpty()); val c = ScreenshotTest::class.java.getDeclaredMethod("seeded").apply { isAccessible = true }.invoke(ScreenshotTest()) as Cloud
+        val st = AppState(c, false) {}; c.user.value = User("u1", "admin", "ساجد", "admin", ""); set(st)
+        rule.setContent { val host = androidx.compose.runtime.remember { SheetHost() }; GhirasTheme(false) { CompositionLocalProvider(LocalToast provides st.toast, LocalSheets provides host) { ui(st); SheetLayer(host) } } }
+        rule.waitUntil(10000) { rule.onAllNodesWithText(wait, substring = true).fetchSemanticsNodes().isNotEmpty() }; rule.mainClock.advanceTimeBy(2500); rule.waitForIdle()
+        val v = rule.activity.window.decorView.rootView; val b = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888); rule.runOnUiThread { v.draw(android.graphics.Canvas(b)) }; File(dir, "$name.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+    private fun xl() = javaClass.classLoader!!.getResourceAsStream("orphans.xlsx")!!.use { it.readBytes() } to "كشف الوسطى.xlsx"
+    @Test fun importStart() = pic("t_imp_start", "تنزيل القالب") { ImportSheet(it, Importer.Kind.Orphans) {} }
+    @Test fun importPreview() = pic("t_imp_prev", "ملف آخر") { ImportSheet(it, Importer.Kind.Orphans, xl()) {} }
+    @Test fun cashAid() = pic("t_cash", "القيمة", { it.cloud.repo.save("aidTypes", mapOf("name" to "أ نقدي", "cash" to 1, "active" to 1, "order" to 0)) }) { androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.padding(16.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp)) { AidMoneyFields(it, it.cloud.ledger.aidTypes().first { t -> Cloud.isCash(t) }, androidx.compose.runtime.remember { AidMoney("ILS") }); InvoiceSlot(it, "", null) {}; BensSlot(it, null) {}; LetterheadSection(it) } }
+    @Test @Config(qualifiers = "w320dp-h640dp-xhdpi") fun importTiny() = pic("t_imp_320", "تنزيل القالب") { ImportSheet(it, Importer.Kind.Aid) {} }
+    @Test fun tools() = pic("t_tools", "بطاقات") { OrphanTools(it, true, {}, it.cloud.store.list("orphans"), Caps("admin")) {} }
+    @Test fun letterheads() = pic("t_lh", "ترويسة جديدة", { it.cloud.letterheads.save(null, mapOf("name" to "الرسمية", "org" to "جمعية غراس الخير", "tagline" to "نزرع الخير في كل مكان", "phones" to "059-710-5591"), emptyMap(), ""); it.cloud.letterheads.save(null, mapOf("name" to "الشريك", "org" to "مؤسسة الندى", "tagline" to "بطاقة اليتيم"), mapOf("primary" to "#0e4a5c", "accent" to "#2a8c9c"), "") }) { androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.padding(16.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(14.dp)) { LetterheadSection(it) } }
+    @Test fun orphansWithTools() = shot("t_orphans", "غير مكتمل") { it.route = "orphans" }
+    @Test fun sponsorsWithTools() = shot("t_sponsors", "تسجيل جماعي") { it.route = "sponsorships" }
+    @Test fun docSheet() { val dir = System.getenv("SHOTS_DIR").orEmpty(); assumeTrue(dir.isNotEmpty()); val ctx = ApplicationProvider.getApplicationContext<Application>(); val c = ScreenshotTest::class.java.getDeclaredMethod("seeded").apply { isAccessible = true }.invoke(ScreenshotTest()) as Cloud
+        val ph = Bitmap.createBitmap(300, 400, Bitmap.Config.ARGB_8888).apply { android.graphics.Canvas(this).drawColor(0xFF8FB996.toInt()) }; org.ghiras.app.core.Docs.head = { org.ghiras.app.core.Docs.Head("مؤسسة الندى", "بطاقة اليتيم", "059-710-5591  ·  info@alnada.org", 0xFF0E4A5C.toInt(), 0xFF2A8C9C.toInt(), logo = ph, stamp = ph, sign = ph) }
+        try { val d = orphanCard(AppState(c, false) {}, c.store.list("orphans").first()).copy(photo = ph, seal = true); org.ghiras.app.core.Docs.pages(ctx, d, 1.2f).first().let { b -> File(dir, "t_doc.png").outputStream().use { o -> b.compress(Bitmap.CompressFormat.PNG, 100, o) } } } finally { org.ghiras.app.core.Docs.head = { null } } }
 }

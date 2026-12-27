@@ -13,8 +13,9 @@ class Media(private val cloud: Cloud) {
         val SPEC = linkedMapOf("portrait" to Spec(900, .22, "صورة شخصية", "camera"), "birthCert" to Spec(1800, .6, "شهادة الميلاد", "doc"), "guardianId" to Spec(1800, .6, "هوية الوصي", "idcard"),
             "guardianship" to Spec(1800, .6, "حجة الوصاية", "doc"), "deathFather" to Spec(1800, .6, "شهادة وفاة الأب", "doc"), "deathMother" to Spec(1800, .6, "شهادة وفاة الأم", "doc"))
         // تصغير حتى الحد الأقصى للنوع وضغط JPEG حتى الحجم المسموح
+        private val LIMITS = SPEC + ("invoice" to Spec(1600, .35, "الفاتورة", "receipt"))
         fun compress(src: Bitmap, kind: String): Triple<ByteArray, Int, Int> {
-            val sp = SPEC.getValue(kind); var max = sp.max; var out: ByteArray; var bm: Bitmap
+            val sp = LIMITS.getValue(kind); var max = sp.max; var out: ByteArray; var bm: Bitmap
             while (true) {
                 val sc = minOf(1f, max.toFloat() / maxOf(src.width, src.height)); bm = if (sc < 1f) Bitmap.createScaledBitmap(src, (src.width * sc).toInt().coerceAtLeast(1), (src.height * sc).toInt().coerceAtLeast(1), true) else src
                 var q = 82; do { out = ByteArrayOutputStream().also { bm.compress(Bitmap.CompressFormat.JPEG, q, it) }.toByteArray(); q -= 10 } while (out.size > sp.mb * 1048576 * 1.25 && q >= 42)
@@ -45,6 +46,13 @@ class Media(private val cloud: Cloud) {
         st.put("media", rec, force = true); st.enqueue("media", id, orphanId, hlc)
         st.audit(hlc, JSONObject().put("at", hlc).put("ts", System.currentTimeMillis()).put("userId", u.id).put("userName", u.name).put("action", if (old == null) "create" else "update").put("entity", "media").put("entityId", id).put("title", "${SPEC.getValue(kind).label} · ${o.optString("nameAr")}"))
         cloud.touch(hlc); return rec
+    }
+    // صورة فاتورة المصروف كما في putInvoice: المعرّف inv:<uuid> بلا يتيم
+    fun putInvoice(bytes: ByteArray, w: Int, h: Int): String {
+        val u = cloud.user.value ?: throw IllegalStateException("الجلسة مقفلة"); require(u.role in setOf("admin", "accountant")) { "لا صلاحية لإضافة الفواتير" }
+        val id = "inv:" + Crypto.uuid(); val hlc = cloud.clock.now(); cloud.mediaFile(id).writeBytes(Crypto.encRaw(keys().aes, bytes, "media|$id"))
+        st.put("media", JSONObject().put("id", id).put("ownerType", "expense").put("ownerId", "").put("orphanId", "").put("kind", "invoice").put("mime", "image/jpeg").put("size", bytes.size).put("origSize", bytes.size).put("w", w).put("h", h).put("enc", 1).put("_hlc", hlc).put("_created", hlc).put("_by", u.id), force = true)
+        st.enqueue("media", id, "", hlc); cloud.touch(hlc); return id
     }
     fun remove(id: String) { val m = st.get("media", id) ?: return; val hlc = cloud.clock.now(); cloud.mediaFile(id).delete(); st.tomb("media", id, m.optString("orphanId"), hlc); cloud.touch(hlc) }
 }

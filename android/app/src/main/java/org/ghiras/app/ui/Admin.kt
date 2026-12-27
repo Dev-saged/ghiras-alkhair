@@ -213,6 +213,7 @@ fun SettingsScreen(app: AppState, caps: Caps) {
             ListBox { types.forEachIndexed { i, t -> RowItem(t.optString("name"), "aid", listOf(t.optString("unit"), if (t.optInt("active", 1) == 0) "معطّل" else "").filter { it.isNotEmpty() }.joinToString(" · "), divider = i > 0, onClick = { type = t }) }
                 RowItem("نوع جديد", "plus", divider = types.isNotEmpty(), onClick = { type = JSONObject() }) }
         }
+        if (caps.can("settings.write")) LetterheadSection(app)
         SecHeader("عن التطبيق")
         ListBox { RowItem("تحديث التطبيق", "download", "الإصدار ${org.ghiras.app.BuildConfig.VERSION_NAME} · الفحص والتنزيل والتثبيت من هنا", onClick = { app.update = true }) }
     }

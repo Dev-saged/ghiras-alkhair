@@ -43,6 +43,7 @@ class App : Application() {
         runCatching { cloud.restore() }
         runCatching { SyncWorker.schedule(this) }
         runCatching { auto.start() }
+        org.ghiras.app.core.Docs.head = { runCatching { cloud.letterheads.head() }.getOrNull() }
         bg.launch {
             runCatching { Folder.prepare(this@App) }; runCatching { updater.init() }
             // نسخ مؤقتة غير مشفّرة خرجت للمشاركة أو الطباعة: لا تبقى أكثر من ساعة

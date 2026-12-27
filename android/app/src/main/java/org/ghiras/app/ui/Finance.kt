@@ -38,11 +38,12 @@ fun methodLabel(k: String) = Finance.METHODS.firstOrNull { it.first == k }?.seco
 fun SponsorshipsScreen(app: AppState, caps: Caps) {
     val canW = caps.can("finance.write")
     var tab by remember { mutableStateOf("month") }
-    var month by remember { mutableStateOf(YearMonth.now().toString()) }
+    var month by remember { mutableStateOf(YearMonth.now().toString()) }; var imp by remember { mutableStateOf(false) }
+    if (imp) ImportSheet(app, org.ghiras.app.data.Importer.Kind.Sponsor) { imp = false }
     Column(Modifier.fillMaxSize()) {
         Column(Modifier.padding(horizontal = 16.dp).padding(top = 8.dp).rise(0), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Tabs(listOf("month" to "الشهر", "fx" to "العملات"), tab, { tab = it })
-            if (tab == "month") MonthSwitch(month) { month = it }
+            if (tab == "month") Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) { Box(Modifier.weight(1f)) { MonthSwitch(month) { month = it } }; if (canW) SquareBtn("sheet", { imp = true }, "استيراد كفالات من Excel") }
         }
         when (tab) {
             "month" -> SpMonth(app, caps, month, canW)
@@ -233,7 +234,7 @@ private fun SpSheet(app: AppState, oid: String, month: String, canW: Boolean, cl
             }
             if (cur != null && Finance.status(cur.optString("status")) == "received") {
                 T("إيصال الاستلام", size = F.f300, weight = FontWeight.Medium)
-                ExportBar { org.ghiras.app.core.Doc("إيصال استلام كفالة", "${o.optString("nameAr")} · OR${o.optString("code")} · ${monthName(month)}", "",
+                ExportBar(seal = true) { org.ghiras.app.core.Doc("إيصال استلام كفالة", "${o.optString("nameAr")} · OR${o.optString("code")} · ${monthName(month)}", "",
                     listOf("المبلغ" to money(cur.optDouble("amount"), cur.optString("currency")), "تاريخ الاستلام" to cur.optString("receivedDate"), "الطريقة" to methodLabel(cur.optString("method")).ifEmpty { "—" }, "رقم العملية" to cur.optString("txnNo").ifEmpty { "—" }),
                     listOf(org.ghiras.app.core.Sec("التفاصيل", listOf(org.ghiras.app.core.Col("البند", .4f), org.ghiras.app.core.Col("القيمة", .6f)), listOfNotNull(
                         listOf("اليتيم", o.optString("nameAr")), listOf("الرمز", "OR" + o.optString("code")), listOf("الشهر", monthName(month)),

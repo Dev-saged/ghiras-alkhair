@@ -43,7 +43,7 @@ class Ledger(private val cloud: Cloud) {
         val desc = v["desc"].orEmpty().trim(); require(desc.isNotEmpty()) { "اكتب البيان" }
         val cur = v["currency"].orEmpty().ifEmpty { "ILS" }; require(cloud.finance.currencies().any { it.first == cur }) { "عملة غير معروفة" }
         return cloud.repo.save("expenses", mapOf("date" to date, "cat" to (v["cat"]?.takeIf { c -> expCats().any { it.first == c } } ?: "other"), "amount" to amt, "currency" to cur,
-            "desc" to desc.take(120), "payee" to v["payee"].orEmpty().take(80), "method" to (v["method"]?.ifEmpty { null } ?: "cash")), id)
+            "desc" to desc.take(120), "payee" to v["payee"].orEmpty().take(80), "method" to (v["method"]?.ifEmpty { null } ?: "cash")) + (v["invoiceId"]?.let { mapOf("invoiceId" to it) } ?: emptyMap()), id)
     }
 
     fun aidTypes() = live("aidTypes").filter { it.optInt("active", 1) != 0 }.sortedBy { it.optInt("order", 99) }

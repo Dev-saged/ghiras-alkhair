@@ -201,7 +201,7 @@ fun ExpensesScreen(app: AppState, caps: Caps) {
         else items(rows, key = { it.optString("id") }) { r -> val c = cats.firstOrNull { it.first == r.optString("cat") }
             ListRow(rows.first() === r, rows.last() === r, if (caps.can("expenses.write")) ({ edit = r }) else null) {
                 TypeIc(c?.third ?: "coins")
-                Column(Modifier.weight(1f)) { T(r.optString("desc"), weight = FontWeight.Medium, maxLines = 1); T(listOf(c?.second.orEmpty(), ltr(r.optString("date")), r.optString("payee")).filter { it.isNotEmpty() }.joinToString(" · "), size = F.f100, color = p.ink2, maxLines = 1, num = true) }
+                Column(Modifier.weight(1f)) { T(r.optString("desc"), weight = FontWeight.Medium, maxLines = 1); T(listOf(c?.second.orEmpty(), ltr(r.optString("date")), if (r.optString("invoiceId").isNotEmpty()) "فاتورة مرفقة" else "", r.optString("payee")).filter { it.isNotEmpty() }.joinToString(" · "), size = F.f100, color = p.ink2, maxLines = 1, num = true) }
                 T(money(r.optDouble("amount"), r.optString("currency", "ILS")), weight = FontWeight.SemiBold, num = true)
             }
         }
@@ -227,6 +227,7 @@ private fun ExpenseSheet(app: AppState, caps: Caps, x: JSONObject, cats: List<Tr
                 Field("المستفيد / الجهة", v["payee"]!!, { v["payee"] = it.take(80) }, Modifier.weight(1f))
                 Box(Modifier.weight(1f)) { SelectField("طريقة الدفع", v["method"]!!, Finance.METHODS) { v["method"] = it } }
             }
+            InvoiceSlot(app, x.optString("invoiceId"), v["invoiceId"]) { v["invoiceId"] = it }
             Btn("حفظ", { save(scope, app, toast, "حُفظ المصروف", { app.cloud.ledger.saveExpense(v.toMap(), id) }) { close() } }, Modifier.fillMaxWidth(), icon = "check")
             if (id != null && caps.can("expenses.delete")) Btn("حذف", { runCatching { app.cloud.repo.remove("expenses", id) }.onSuccess { toast.show("حُذف المصروف"); close() }.onFailure { toast.show(it.message ?: "تعذّر الحذف", "error") } }, Modifier.fillMaxWidth(), kind = BtnKind.Ghost, icon = "trash")
         }
@@ -237,7 +238,7 @@ private fun ExpenseSheet(app: AppState, caps: Caps, x: JSONObject, cats: List<Tr
 @Composable
 fun AidScreen(app: AppState, caps: Caps) {
     val p = P; val sync by app.cloud.state.collectAsState(); val lg = app.cloud.ledger; val st = app.cloud.store; val toast = LocalToast.current; val scope = rememberCoroutineScope()
-    var month by remember { mutableStateOf(YearMonth.now().toString()) }; var type by remember { mutableStateOf("") }; var add by remember { mutableStateOf(false) }; var batch by remember { mutableStateOf(false) }
+    var month by remember { mutableStateOf(YearMonth.now().toString()) }; var type by remember { mutableStateOf("") }; var add by remember { mutableStateOf(false) }; var batch by remember { mutableStateOf(false) }; var imp by remember { mutableStateOf(false) }
     val rows = remember(sync.rev, month) { lg.aid(month) }; val types = remember(sync.rev) { lg.aidTypes() }
     val names = remember(sync.rev) { st.list("orphans").associate { it.optString("id") to (it.optString("nameAr") to it.optString("code")) } }
     val shown = rows.filter { type.isEmpty() || it.optString("typeId") == type }
@@ -245,7 +246,7 @@ fun AidScreen(app: AppState, caps: Caps) {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 ModHead("المساعدات", "${nf(rows.size)} تسليم · ${nf(rows.map { it.optString("orphanId") }.distinct().size)} يتيم", if (caps.can("aid.write") && types.isNotEmpty()) "تسليم" to { add = true } else null)
-                if (caps.can("aid.write") && types.isNotEmpty()) Btn("توزيع جماعي", { batch = true }, kind = BtnKind.Line, icon = "orphans", small = true)
+                if (caps.can("aid.write") && types.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Btn("توزيع جماعي", { batch = true }, kind = BtnKind.Line, icon = "orphans", small = true); Btn("استيراد Excel", { imp = true }, kind = BtnKind.Line, icon = "sheet", small = true) }
                 MonthSwitch(month) { month = it }
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     ChipBtn("الكل ${nf(rows.size)}", type.isEmpty()) { type = "" }
@@ -264,26 +265,28 @@ fun AidScreen(app: AppState, caps: Caps) {
             }
         }
     }
+    if (imp) ImportSheet(app, org.ghiras.app.data.Importer.Kind.Aid) { imp = false }
     if (batch) {
-        var t by remember { mutableStateOf(types.first().optString("id")) }; var qty by remember { mutableStateOf("1") }; var reg by remember { mutableStateOf("") }
+        var t by remember { mutableStateOf(types.first().optString("id")) }; var qty by remember { mutableStateOf("1") }; val money = remember { AidMoney(app.cloud.finance.base) }; var reg by remember { mutableStateOf("") }
         val pool = remember(reg) { st.list("orphans").filter { it.optInt("_del") != 1 && it.optString("status", "active").ifEmpty { "active" } == "active" && (reg.isEmpty() || it.optString("region") == reg) }.sortedBy { it.optString("code").toIntOrNull() ?: Int.MAX_VALUE } }
         val sel = remember(reg) { mutableStateListOf<String>().apply { addAll(pool.map { it.optString("id") }) } }
         Sheet(true, { batch = false }, "توزيع جماعي") { Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) { types.forEach { x -> ChipBtn(x.optString("name"), x.optString("id") == t) { t = x.optString("id") } } }
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) { ChipBtn("كل المناطق", reg.isEmpty()) { reg = "" }; org.ghiras.app.data.OrphanSchema.REGIONS.forEach { r -> ChipBtn(r, reg == r) { reg = r } } }
             Field("الكمية لكل يتيم", qty, { qty = it.filter(Char::isDigit).take(4) }, keyboard = KeyboardType.Number, ltr = true)
+            AidMoneyFields(app, types.firstOrNull { it.optString("id") == t }, money)
             T("${nf(sel.size)} من ${nf(pool.size)} يتيماً نشطاً", size = F.f200, color = p.ink2)
             pool.take(60).forEach { o -> val on = o.optString("id") in sel
                 Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).clickable { if (on) sel.remove(o.optString("id")) else sel.add(o.optString("id")) }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Box(Modifier.size(22.dp).clip(RoundedCornerShape(7.dp)).background(if (on) p.primary else p.ink.copy(.08f)), Alignment.Center) { if (on) Ic("check", 14.dp, p.onPrimary) }
                     T(o.optString("nameAr"), Modifier.weight(1f), maxLines = 1); T("OR" + o.optString("code"), size = F.f100, color = p.ink2, num = true) } }
             if (pool.size > 60) T("يظهر أول 60؛ التوزيع يشمل كل المحددين.", size = F.f100, color = p.ink3)
-            Btn("تسجيل ${nf(sel.size)} تسليم", { val ids = sel.toList(); save(scope, app, toast, "سُجّل التوزيع", { ids.count { id -> runCatching { app.cloud.addAid(id, t, LocalDate.now().toString(), qty.toDoubleOrNull(), "توزيع جماعي") }.isSuccess } }) { batch = false } }, Modifier.fillMaxWidth(), icon = "check", enabled = sel.isNotEmpty())
+            Btn("تسجيل ${nf(sel.size)} تسليم", { val ids = sel.toList(); save(scope, app, toast, "سُجّل التوزيع", { val tp = types.first { it.optString("id") == t }; money.check(tp); ids.count { id -> runCatching { app.cloud.addAid(id, t, LocalDate.now().toString(), money.qty(tp, qty), "توزيع جماعي", money.value(tp), money.cur) }.isSuccess } }) { batch = false } }, Modifier.fillMaxWidth(), icon = "check", enabled = sel.isNotEmpty())
         } }
     }
     if (add) {
         var q by remember { mutableStateOf("") }; var oid by remember { mutableStateOf("") }; var t by remember { mutableStateOf(types.firstOrNull()?.optString("id").orEmpty()) }
-        var qty by remember { mutableStateOf("1") }; var note by remember { mutableStateOf("") }
+        var qty by remember { mutableStateOf("1") }; val money = remember { AidMoney(app.cloud.finance.base) }; var note by remember { mutableStateOf("") }
         val hits = remember(q) { val n = Text.normalizeAr(q.trim()); if (n.isEmpty()) emptyList() else st.list("orphans").filter { it.optInt("_del") != 1 && (it.optString("nameN").contains(n) || it.optString("code") == q.trim().removePrefix("OR").removePrefix("or")) }.take(5) }
         Sheet(true, { add = false }, "تسليم مساعدة") {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -292,8 +295,9 @@ fun AidScreen(app: AppState, caps: Caps) {
                 else { val (nm, code) = names[oid] ?: ("—" to ""); RowItem(nm, sub = "OR$code · تغيير", onClick = { oid = "" }, icon = "orphans") }
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) { types.forEach { x -> ChipBtn(x.optString("name"), x.optString("id") == t) { t = x.optString("id") } } }
                 Field("الكمية", qty, { qty = it.filter(Char::isDigit).take(5) }, keyboard = KeyboardType.Number, ltr = true)
+                AidMoneyFields(app, types.firstOrNull { it.optString("id") == t }, money)
                 Field("ملاحظة", note, { note = it.take(300) })
-                Btn("حفظ التسليم", { save(scope, app, toast, "سُجّل التسليم", { app.cloud.addAid(oid, t, LocalDate.now().toString(), qty.toDoubleOrNull(), note) }) { add = false } }, Modifier.fillMaxWidth(), icon = "check", enabled = oid.isNotEmpty() && t.isNotEmpty())
+                Btn("حفظ التسليم", { save(scope, app, toast, "سُجّل التسليم", { val tp = types.first { it.optString("id") == t }; app.cloud.addAid(oid, t, LocalDate.now().toString(), money.qty(tp, qty), note, money.value(tp), money.cur) }) { add = false } }, Modifier.fillMaxWidth(), icon = "check", enabled = oid.isNotEmpty() && t.isNotEmpty())
             }
         }
     }
