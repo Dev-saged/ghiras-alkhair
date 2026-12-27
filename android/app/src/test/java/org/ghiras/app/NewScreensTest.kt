@@ -5,9 +5,15 @@ import android.graphics.Bitmap
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
+import androidx.core.graphics.Insets
+import androidx.core.view.WindowInsetsCompat
 import androidx.test.core.app.ApplicationProvider
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.graphics.toArgb
 import org.ghiras.app.data.*
 import org.ghiras.app.ui.*
 import org.junit.Assume.assumeTrue
@@ -27,13 +33,17 @@ import java.io.File
 class NewScreensTest {
     @get:Rule val rule = createAndroidComposeRule<androidx.activity.ComponentActivity>()
     private val notes = listOf("المزامنة تعمل وحدها في الخلفية، وصورة أو سجل مرفوض لا يوقف الباقي.", "مجلد مرتب على هاتفك لكل ملفات التطبيق.", "التحديث ينزل ويُثبَّت من داخل التطبيق.")
-    private fun shot(name: String, wait: String, dark: Boolean = false, role: String = "admin", up: UpState = UpState(checkedAt = System.currentTimeMillis() - 7200_000), sync: SyncState? = null, set: (AppState) -> Unit = {}) {
+    private fun shot(name: String, wait: String, dark: Boolean = false, role: String = "admin", up: UpState = UpState(checkedAt = System.currentTimeMillis() - 7200_000), sync: SyncState? = null, bars: androidx.core.view.WindowInsetsCompat? = null, end: Boolean = false, set: (AppState) -> Unit = {}) {
         val dir = System.getenv("SHOTS_DIR").orEmpty(); assumeTrue(dir.isNotEmpty())
         val c = ScreenshotTest::class.java.getDeclaredMethod("seeded").apply { isAccessible = true }.invoke(ScreenshotTest()) as Cloud
         val u = Updater(ApplicationProvider.getApplicationContext()); u.init(); u.state.value = up; sync?.let { c.state.value = it.copy(rev = 1) }
         val st = AppState(c, dark) {}; c.user.value = User("u1", "admin", "ساجد", role, ""); set(st)
         rule.setContent { CompositionLocalProvider(LocalUpdater provides u) { GhirasRoot(st) } }
+        // أشرطة نظام مُحاكاة: تُمرَّر للواجهة كما يمررها أندرويد 15
+        bars?.let { ins -> rule.runOnUiThread { androidx.core.view.WindowCompat.setDecorFitsSystemWindows(rule.activity.window, false)
+            androidx.core.view.ViewCompat.dispatchApplyWindowInsets(rule.activity.findViewById<android.view.ViewGroup>(android.R.id.content).getChildAt(0), ins) } }
         rule.waitUntil(10000) { rule.onAllNodesWithText(wait, substring = true).fetchSemanticsNodes().isNotEmpty() }; rule.mainClock.advanceTimeBy(2500); rule.waitForIdle()
+        if (end) { repeat(12) { rule.onAllNodes(androidx.compose.ui.test.hasScrollAction()).onFirst().performTouchInput { swipeUp(durationMillis = 150) }; rule.mainClock.advanceTimeBy(600) }; rule.mainClock.advanceTimeBy(2500); rule.waitForIdle() }
         val v = rule.activity.window.decorView.rootView; val b = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888); rule.runOnUiThread { v.draw(android.graphics.Canvas(b)) }
         File(dir).mkdirs(); File(dir, "$name.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
@@ -67,6 +77,35 @@ class NewScreensTest {
     @Test @Config(qualifiers = "w320dp-h900dp-xhdpi") fun tinyReports() = shot("s_320_reports", "الاستلام") { it.route = "reports" }
     @Test @Config(qualifiers = "w320dp-h900dp-xhdpi") fun tinyBackup() = shot("s_320_backup", "نسخة على الهاتف") { it.route = "backup" }
     @Test fun bigFontSponsor() { RuntimeEnvironment.setFontScale(1.6f); shot("s_f160_sponsor", "تسجيل جماعي") { it.route = "sponsorships" } }
+    // ── حدود النظام: شريط حالة 24dp، أزرار تنقل 48dp، لوحة مفاتيح، أفقي ──
+    private fun ins(top: Int = 48, bottom: Int = 96, right: Int = 0, ime: Int = 0) = WindowInsetsCompat.Builder()
+        .setInsets(WindowInsetsCompat.Type.statusBars(), Insets.of(0, top, 0, 0)).setInsets(WindowInsetsCompat.Type.navigationBars(), Insets.of(0, 0, right, bottom))
+        .setInsets(WindowInsetsCompat.Type.ime(), Insets.of(0, 0, 0, maxOf(ime, if (ime > 0) bottom else 0))).setVisible(WindowInsetsCompat.Type.ime(), ime > 0).build()
+    @Test fun barsOrphansEnd() = shot("b_orphans_end", "غير مكتمل", bars = ins(), end = true) { it.route = "orphans" }
+    @Test fun barsHomeDark() = shot("b_home_dark", "لمحة", dark = true, bars = ins())
+    @Test fun barsSheet() = shot("b_sheet", "افتح المجلد", bars = ins()) { it.folder = true }
+    @Test fun barsGesture() = shot("b_gesture", "غير مكتمل", bars = ins(bottom = 32), end = true) { it.route = "orphans" }
+    @Test fun barsKeyboard() = shot("b_keyboard", "تسجيل الدخول", bars = ins(ime = 560)) { it.cloud.user.value = null }
+    @Test @Config(qualifiers = "w780dp-h360dp-land-xhdpi") fun barsLand() = shot("b_land", "غير مكتمل", bars = ins(top = 48, bottom = 0, right = 96)) { it.route = "orphans" }
+    // حارس دائم: الرأس تحت حزام الحالة والشريط السفلي فوق حزام التنقل، في كل بناء
+    @Test fun barsGuard() {
+        val c = ScreenshotTest::class.java.getDeclaredMethod("seeded").apply { isAccessible = true }.invoke(ScreenshotTest()) as Cloud
+        val st = AppState(c, false) {}; c.user.value = User("u1", "admin", "ساجد", "admin", ""); st.route = "orphans"
+        rule.setContent { GhirasRoot(st) }
+        rule.runOnUiThread { androidx.core.view.WindowCompat.setDecorFitsSystemWindows(rule.activity.window, false)
+            androidx.core.view.ViewCompat.dispatchApplyWindowInsets(rule.activity.findViewById<android.view.ViewGroup>(android.R.id.content).getChildAt(0), ins()) }
+        rule.waitUntil(10000) { rule.onAllNodesWithText("المزيد").fetchSemanticsNodes().isNotEmpty() }; rule.mainClock.advanceTimeBy(1500); rule.waitForIdle()
+        val h = rule.activity.window.decorView.height
+        val top = rule.onAllNodesWithText(org.ghiras.app.Config.NAME).fetchSemanticsNodes().minOf { it.boundsInWindow.top }
+        val dock = rule.onAllNodesWithText("المزيد").fetchSemanticsNodes().maxOf { it.boundsInWindow.bottom }
+        org.junit.Assert.assertTrue("الرأس تحت شريط الحالة: $top", top >= 48f)
+        org.junit.Assert.assertTrue("الشريط السفلي تحت أزرار التنقل: $dock من $h", dock <= h - 96f)
+        // الحزامان صلبان: لا يُرسم شيء من التطبيق تحت الأشرطة
+        val v = rule.activity.window.decorView.rootView; val bm = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888); rule.runOnUiThread { v.draw(android.graphics.Canvas(bm)) }
+        val sb = statusBand(false).toArgb(); val nb = navBand(false).toArgb()
+        for (x in 0 until bm.width step 7) { for (y in 2 until 46 step 5) org.junit.Assert.assertEquals("حزام الحالة ($x,$y)", sb, bm.getPixel(x, y))
+            for (y in h - 94 until h - 2 step 7) org.junit.Assert.assertEquals("حزام التنقل ($x,$y)", nb, bm.getPixel(x, y)) }
+    }
     // ── 3.2 ──
     private fun pic(name: String, wait: String, set: (AppState) -> Unit = {}, ui: @androidx.compose.runtime.Composable (AppState) -> Unit) {
         val dir = System.getenv("SHOTS_DIR").orEmpty(); assumeTrue(dir.isNotEmpty()); val c = ScreenshotTest::class.java.getDeclaredMethod("seeded").apply { isAccessible = true }.invoke(ScreenshotTest()) as Cloud

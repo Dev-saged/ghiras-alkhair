@@ -85,6 +85,12 @@ JS(~1124-7350): ثوابت1126·أدوات1152·إشارات1188·حالة1209·
 - `getPackageArchiveInfo` يُرجع `signingInfo` فارغاً على API 28-29؛ يُقرأ `signatures`.
 - ظل البطاقات بزاوية واحدة: `webShadow` يرسم نصف قطر كل زاوية.
 
+- v3.2.1 حدود النظام: `ui/SystemBars.kt` (`SystemBarsFrame` حول `GhirasRoot`، `statusBand`/`navBand` تُستعمل أيضاً في `MainActivity.bars`)؛ ويب: `html::before/::after` و`--bar-top`، والورقة وخلفيتها داخل `env(safe-area-inset-bottom)`.
+- v3.2.1 اختبارات `NewScreensTest.bars*` تحاكي الأشرطة بـ`dispatchApplyWindowInsets`، و`barsGuard` يفحص لون الحزامين بالبكسل.
+
 ## Solved bugs (3.2.0)
 - مفتاح التشغيل (`Toggle`) كانت دائرته تخرج من الإطار في RTL؛ المساعدة النقدية كانت تُحفظ بلا قيمة؛ ترتيب العربية مع الأرقام في عناوين PDF (استعمل `ltr()`).
 - غياب عمود اختياري في Excel لا يفتح شاشة الأعمدة؛ يظهر تنبيه فقط. وحده عمود الاسم إلزامي للأيتام.
+
+## Solved bugs (3.2.1)
+- التطبيق كان يُرسم تحت شريط الحالة وأزرار التنقل (الخلفية المتحركة تتجاوز حدودها): الآن غلاف واحد بحزامين صلبين و`clipToBounds`. الموقع: `black-translucent` أُبدل بـ`default`، ولون `theme-color` حزام غامق.

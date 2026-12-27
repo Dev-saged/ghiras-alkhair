@@ -59,7 +59,7 @@ class AppState(val cloud: Cloud, initialDark: Boolean, val saveDark: (Boolean) -
 @Composable
 fun GhirasRoot(app: AppState) {
     val user by app.cloud.user.collectAsState(); val sheets = remember { SheetHost() }
-    GhirasTheme(app.dark) {
+    GhirasTheme(app.dark) { SystemBarsFrame(app.dark) {
         CompositionLocalProvider(LocalToast provides app.toast, LocalSheets provides sheets) {
             Box(Modifier.fillMaxSize().ambient()) {
                 AnimatedContent(user, transitionSpec = { fadeIn(tween(450)) togetherWith fadeOut(tween(300)) }, contentKey = { it == null }, label = "gate") { u ->
@@ -71,7 +71,7 @@ fun GhirasRoot(app: AppState) {
                 ToastHost(app.toast, if (user == null) 24.dp else 66.dp + 32.dp)
             }
         }
-    }
+    } }
 }
 
 @Composable
